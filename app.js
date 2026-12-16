@@ -199,7 +199,7 @@ async function loadFeed() {
     });
     return;
   }
-  var rows = await sb('/rest/v1/posts?select=id,body,photo_path,pinned,course_id,created_at,author:profiles(id,full_name,role),likes(user_id),comments(id,body,created_at,author:profiles(full_name,role))&order=pinned.desc,created_at.desc&limit=60');
+  var rows = await sb('/rest/v1/posts?select=id,body,photo_path,pinned,course_id,created_at,author:profiles!posts_author_id_fkey(id,full_name,role),likes(user_id),comments(id,body,created_at,author:profiles!comments_author_id_fkey(full_name,role))&order=pinned.desc,created_at.desc&limit=60');
   var uid = S.session.user.id;
   S.feed = (rows || []).map(function (r) {
     return {
@@ -693,9 +693,12 @@ if ('serviceWorker' in navigator) {
 
 /* ---------------- boot ---------------- */
 (async function boot() {
-  await loadCourses();
-  if (LIVE && S.session) { await refreshAll(); }
-  else if (!LIVE) { await refreshAll(); }
   render();
-  await routeChanged();
+  try { await loadCourses(); } catch (e) { console.warn('courses', e); }
+  try {
+    if (LIVE && S.session) { await refreshAll(); }
+    else if (!LIVE) { await refreshAll(); }
+  } catch (e) { console.warn('refresh', e); }
+  render();
+  try { await routeChanged(); } catch (e) { console.warn('route', e); }
 })();
