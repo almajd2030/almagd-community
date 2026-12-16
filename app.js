@@ -441,28 +441,34 @@ function currentRoute() { var h = location.hash.replace(/^#/, ''); return h || '
 function authHTML() {
   var signup = S.authMode === 'signup';
   return '<div class="auth">' +
-    '<h2 class="screen-title">' + (signup ? 'حساب جديد' : 'تسجيل الدخول') + '</h2>' +
-    '<p class="meta">مجتمع طلبة مركز المجد للتدريب.</p>' +
-    (signup ? '<label class="field"><span>الاسم</span><input class="input" id="aName" autocomplete="name"></label>' +
-      '<label class="field"><span>الكورس</span><select class="input" id="aCourse">' + S.courses.map(function (c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('') + '</select></label>' : '') +
-    '<label class="field"><span>الإيميل</span><input class="input" id="aEmail" type="email" autocomplete="email"></label>' +
-    '<label class="field"><span>الباسورد</span><input class="input" id="aPass" type="password" autocomplete="current-password"></label>' +
-    (S.authError ? '<p class="note" style="background:#fdeaea;color:#8b2a24">' + esc(S.authError) + '</p>' : '') +
-    '<button class="btn solid" data-act="auth" style="width:100%;margin-top:10px">' + (signup ? 'اعمل الحساب' : 'دخول') + '</button>' +
-    '<p class="meta" style="margin-top:12px">' + (signup ? 'عندك حساب؟' : 'مالكش حساب؟') +
-    ' <button class="btn quiet" data-act="authmode">' + (signup ? 'دخول' : 'حساب جديد') + '</button></p></div>';
+    '<div class="auth-hero"><h1 class="auth-logo">مجتمع المجد</h1>' +
+      '<p class="auth-tag">مجتمع طلبة مركز المجد للتدريب</p></div>' +
+    '<div class="auth-card">' +
+      (signup ? '<label class="field"><span>الاسم</span><input class="input" id="aName" autocomplete="name" placeholder="اسمك زي ما هو في المركز"></label>' : '') +
+      '<label class="field"><span>الإيميل</span><input class="input" id="aEmail" type="email" autocomplete="email" placeholder="الإيميل"></label>' +
+      '<label class="field"><span>الباسورد</span><input class="input" id="aPass" type="password" autocomplete="current-password" placeholder="الباسورد"></label>' +
+      (S.authError ? '<p class="note" style="background:#ffebe8;color:#e41e3f">' + esc(S.authError) + '</p>' : '') +
+      '<button class="btn fb-primary" data-act="auth">' + (signup ? 'إنشاء حساب' : 'تسجيل الدخول') + '</button>' +
+      '<p class="fb-forgot">نسيت الباسورد؟</p>' +
+      '<div class="fb-divider"></div>' +
+      '<button class="btn fb-create" data-act="authmode">' + (signup ? 'عندك حساب؟ تسجيل الدخول' : 'إنشاء حساب جديد') + '</button>' +
+    '</div>' +
+    '<p class="fb-foot">مجتمع المجد — للطلبة المسجلين في كورسات المركز</p>' +
+    '</div>';
 }
 
 function render() {
   var r = currentRoute();
   var main = document.getElementById('main');
   if (LIVE && !S.session) {
+    document.body.classList.add('auth-mode');
     main.innerHTML = authHTML();
     document.getElementById('tabs').innerHTML = '';
     document.getElementById('rail').innerHTML = '';
     document.getElementById('railEnd').innerHTML = '';
     return;
   }
+  document.body.classList.remove('auth-mode');
   var html = '';
   if (r === '/') html = homeHTML();
   else if (r === '/courses') html = coursesHTML();
@@ -526,9 +532,8 @@ document.addEventListener('click', async function (e) {
       el.disabled = true;
       if (S.authMode === 'signup') {
         var name = document.getElementById('aName').value.trim();
-        var course = document.getElementById('aCourse').value;
         if (!name) { S.authError = 'اكتب اسمك.'; render(); return; }
-        var r2 = await signUp(email, pass, name, course);
+        var r2 = await signUp(email, pass, name, null);
         if (r2 === 'confirm') { S.authError = 'بعتنالك إيميل تأكيد. افتحه وبعدها ادخل.'; S.authMode = 'signin'; render(); return; }
       } else {
         await signIn(email, pass);

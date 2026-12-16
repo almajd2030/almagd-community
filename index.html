@@ -176,6 +176,117 @@ select.input{height:44px;border-radius:10px;background:var(--page)}
   .tabs{display:none}
   .install{bottom:16px;left:auto;right:16px;width:320px}
 }
+
+/* ---------- Facebook look (skin) ---------- */
+:root{
+  --ink:#050505; --ink2:#65676b; --ink3:#8a8d91;
+  --page:#ffffff; --ground:#f0f2f5; --line:#e4e6eb;
+  --accent:#1877f2; --accent-soft:#e7f3ff;
+  --terra:#f3425f; --ochre:#f7b928;
+  --fb-green:#42b72a;
+  --shadow:0 1px 2px rgba(0,0,0,.1);
+}
+body{background:var(--ground);color:var(--ink);font-family:"Segoe UI",-apple-system,"SF Arabic","Noto Sans Arabic","Helvetica Neue",Helvetica,Arial,sans-serif;font-size:15px;line-height:1.3333}
+.app{background:var(--ground);max-width:1440px}
+
+/* top bar */
+.top{background:#fff;border-bottom:1px solid var(--line);box-shadow:0 1px 2px rgba(0,0,0,.06);padding:6px 10px;gap:10px}
+.brand{color:var(--accent);font-size:24px;font-weight:800;letter-spacing:-.035em}
+.search{background:var(--ground);height:40px;border-radius:999px;color:var(--ink3);max-width:280px}
+.search input{font-size:15px}
+.top-icon{background:var(--ground);color:var(--ink);width:40px;height:40px}
+
+/* cards / feed */
+.card,.post{background:#fff;border:0;border-radius:8px;box-shadow:var(--shadow)}
+.post{padding:12px 12px 6px}
+.card{padding:12px}
+.empty{background:#fff;border:0;border-radius:8px;box-shadow:var(--shadow);color:var(--ink2)}
+.avatar{background:#e4e6eb;color:var(--ink);font-weight:600}
+.avatar.admin{background:var(--accent-soft);color:var(--accent)}
+.who strong{font-size:15px;font-weight:600}
+.meta{font-size:13px;color:var(--ink2)}
+.post-body{margin-top:6px;font-size:15px}
+.counts{font-size:13px;color:var(--ink2);margin-top:8px}
+.actions{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}
+.act{color:var(--ink2);font-size:15px;font-weight:600;border-radius:6px;min-height:40px}
+.act.on{color:var(--accent)}
+.act:active{background:var(--ground)}
+.tag{background:var(--ground);border:0;color:var(--ink2);font-weight:600}
+.more{color:var(--ink2)}
+.note{background:var(--ground);border-radius:6px;color:var(--ink2)}
+.pinned{color:var(--ink2);font-weight:600}
+.photo{margin-top:10px}
+.comments{border-top:1px solid var(--line)}
+
+/* composer */
+.composer-row .pill{background:var(--ground);border:0;border-radius:999px;height:40px;font-size:15px;color:var(--ink2)}
+.quick{border-top:1px solid var(--line);margin-top:8px}
+.quick-btn{font-size:15px;font-weight:600;color:var(--ink2);border-radius:6px;min-height:40px}
+.qi.photo{color:#45bd62}.qi.video{color:var(--terra)}.qi.post{color:var(--ochre)}
+.textarea{border:1px solid #dddfe2;border-radius:8px;background:#fff;font-size:15px}
+.textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(24,119,242,.18)}
+.story-circle{border-color:var(--accent)}
+.story-circle.add{background:var(--ground);border-color:var(--line);color:var(--ink2)}
+
+/* buttons and inputs */
+.btn{border-radius:6px;font-size:15px;font-weight:600;min-height:36px;background:var(--ground);color:var(--ink)}
+.btn.solid{background:var(--accent);color:#fff}
+.btn.quiet{color:var(--accent);background:transparent;font-weight:600}
+.input{border:1px solid #dddfe2;border-radius:6px;background:#fff;height:44px;font-size:15px;color:var(--ink)}
+.input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(24,119,242,.18)}
+
+/* tab bar */
+.tabs{background:#fff;border-top:1px solid var(--line);box-shadow:0 -1px 2px rgba(0,0,0,.05)}
+.tab{color:var(--ink2);font-size:11px;font-weight:500}
+.tab.active{color:var(--accent);font-weight:600}
+.tab.active::before{left:0;right:0;height:3px;border-radius:3px 3px 0 0;background:var(--accent)}
+
+/* side rails */
+.rail{background:#fff;border-color:var(--line)}
+.rail-link{font-size:15px;font-weight:500;border-radius:8px;color:var(--ink)}
+.rail-link.active{background:var(--accent-soft);color:var(--accent)}
+.rail-title{color:var(--ink2)}
+
+/* chat */
+.msg{background:#f0f2f5;border:0;border-radius:18px}
+.msg.mine{background:var(--accent);color:#fff}
+.msg.mine time{color:rgba(255,255,255,.82)}
+.send{background:var(--accent)}
+.chat-head{border-bottom:1px solid var(--line)}
+
+/* notifications + profile */
+.notif.new{background:var(--accent-soft)}
+.dot{background:var(--accent)}
+.profile{border:0;border-radius:8px;box-shadow:var(--shadow)}
+.cover{background:linear-gradient(115deg,#1877f2,#4b9bff)}
+.cover-brand{color:#fff}
+.cbadge{background:var(--accent-soft);color:var(--accent);border-radius:8px}
+.screen-title{font-size:20px;font-weight:700;letter-spacing:-.01em}
+.subhead{color:var(--ink2)}
+
+/* ---------- login screen ---------- */
+body.auth-mode .top{display:none}
+body.auth-mode .demo-strip{display:none}
+.auth{background:transparent;border:0;box-shadow:none;padding:0;max-width:396px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:0}
+.auth-hero{text-align:center;padding:8px 0 16px}
+.auth-logo{margin:0;color:var(--accent);font-size:42px;font-weight:800;letter-spacing:-.045em;line-height:1.05}
+.auth-tag{margin:6px 0 0;color:var(--ink2);font-size:15px}
+.auth-card{background:#fff;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,.1),0 8px 24px rgba(0,0,0,.1);padding:16px;display:flex;flex-direction:column;gap:12px}
+.auth-card .field{gap:6px;font-size:13px;color:var(--ink2)}
+.auth-card .input{height:48px;font-size:16px;padding:0 14px}
+.auth-card .field>span{display:none}
+.auth-card .input{height:52px;font-size:17px}
+.auth-card .input::placeholder{color:#8a8d91}
+.fb-primary{height:48px;width:100%;background:var(--accent);color:#fff;font-size:20px;font-weight:700;border-radius:6px}
+.fb-forgot{margin:0;text-align:center;font-size:14px;color:var(--accent)}
+.fb-divider{height:1px;background:var(--line);margin:2px 0}
+.fb-create{height:48px;padding:0 20px;background:var(--fb-green);color:#fff;font-size:17px;font-weight:700;border-radius:6px;align-self:center}
+.fb-foot{margin:20px 0 0;text-align:center;font-size:13px;color:var(--ink2)}
+@media (min-width:900px){
+  .auth{margin-top:28px}
+  .auth-hero{padding:4px 0 20px}
+  .auth-logo{font-size:46px}
+}
 </style>
 </head>
 <body>
@@ -210,5 +321,6 @@ select.input{height:44px;border-radius:10px;background:var(--page)}
 
 <script src="app.js"></script>
 <script>try{if(typeof SUPA==="undefined"||!SUPA.url){document.querySelector(".demo-strip").style.display="block"}}catch(e){document.querySelector(".demo-strip").style.display="block"}</script>
+<script id="mainFallback">setTimeout(function(){try{if(!document.getElementById("main").innerHTML){render();}}catch(e){}},700);</script>
 </body>
 </html>
