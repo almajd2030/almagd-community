@@ -21,6 +21,8 @@ const ICON = {
   share:'M20.4 12H7.2M12.6 6.4 7 12l5.6 5.6',
   back:'M9 5.4 15.6 12 9 18.6',
   send:'M20.4 3.6 3.6 10.9l6.6 2.6 2.6 6.6zm0 0-6.7 15.1-3.5-7.6',
+  mic:'M12 15.4a3.2 3.2 0 0 0 3.2-3.2V6.2a3.2 3.2 0 0 0-6.4 0v6a3.2 3.2 0 0 0 3.2 3.2ZM6.4 11.6a5.6 5.6 0 0 0 11.2 0M12 17.2V21',
+  stop:'M7.5 7.5h9v9h-9z',
   photo:'M4 5.6h16v12.8H4zM8.4 10.2a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6ZM4 15.6l4.6-4.2 4 3.6 3-2.6L20 16',
   video:'M4 6.4h11v11.2H4zM15 11.4l5-3.2v7.6l-5-3.2z',
   pin:'M9 4h6l-.8 5.2 3 3.2H6.8l3-3.2zM12 12.4V20',
@@ -306,7 +308,7 @@ async function loadChats() {
 async function loadThread(id) {
   if (!LIVE) { S.thread = DEMO.threads.filter(function (t) { return t.id === id; })[0]; return; }
   var uid = S.session.user.id;
-  var msgs = await sb('/rest/v1/messages?select=id,sender_id,body,photo_path,video_path,created_at&conversation_id=eq.' + id + '&order=created_at.asc&limit=300');
+  var msgs = await sb('/rest/v1/messages?select=id,sender_id,body,photo_path,video_path,audio_path,created_at&conversation_id=eq.' + id + '&order=created_at.asc&limit=300');
   var members = await sb('/rest/v1/conversation_members?select=user_id,last_read_at,profiles(id,full_name,role,avatar_path)&conversation_id=eq.' + id);
   var t = S.threads.filter(function (x) { return x.id === id; })[0];
   if (!t) {
@@ -329,7 +331,7 @@ async function loadThread(id) {
     return { id: m.user_id, name: (m.profiles && m.profiles.full_name) || '', role: (m.profiles && m.profiles.role) || '', avatar_path: (m.profiles && m.profiles.avatar_path) || null, lastRead: m.last_read_at };
   });
   var signedMap = {};
-  var photoPaths = (msgs || []).filter(function (m) { return m.photo_path || m.video_path; }).map(function (m) { return m.photo_path || m.video_path; });
+  var photoPaths = (msgs || []).filter(function (m) { return m.photo_path || m.video_path || m.audio_path; }).map(function (m) { return m.photo_path || m.video_path || m.audio_path; });
   for (var pi = 0; pi < photoPaths.length && pi < 40; pi++) {
     var pp = photoPaths[pi];
     if (signedMap[pp]) continue;
@@ -343,6 +345,7 @@ async function loadThread(id) {
       id: m.id, from: m.sender_id === uid ? 'me' : 'them', sender_id: m.sender_id, body: m.body,
       photo: m.photo_path ? (signedMap[m.photo_path] || null) : null,
       video: m.video_path ? (signedMap[m.video_path] || null) : null,
+      audio: m.audio_path ? (signedMap[m.audio_path] || null) : null,
       created_at: m.created_at, when: relTime(m.created_at)
     };
   });
@@ -616,7 +619,8 @@ function msgHTML(t, m) {
     (t && t.is_group && m.from !== 'me' ? '<span class="msg-who">' + esc(((t.members || []).filter(function (x) { return x.id === m.sender_id; }).map(function (x) { return x.name; })[0]) || '') + '</span>' : '') +
     (m.photo ? '<img class="msg-photo" src="' + m.photo + '" alt="صورة" loading="lazy">' : '') +
     (m.video ? '<video class="msg-video" src="' + m.video + '" controls playsinline preload="metadata"></video>' : '') +
-    '<p>' + esc(m.body) + '</p>' + (m.when ? '<time>' + esc(m.when) + '</time>' : '') + '</div>';
+    (m.audio ? '<audio class="msg-audio" src="' + m.audio + '" controls preload="metadata"></audio>' : '') +
+    ((m.body && m.body.trim()) ? '<p>' + esc(m.body) + '</p>' : '') + (m.when ? '<time>' + esc(m.when) + '</time>' : '') + '</div>';
 }
 
 function chatHTML(id) {
@@ -646,6 +650,8 @@ function chatHTML(id) {
   });
   h += '</div><div class="form chat-compose"><label class="attach-btn" aria-label="صورة">' + ic('photo', 18) + '<input type="file" id="chatPhoto" accept="image/*" hidden></label>' +
     '<label class="attach-btn" aria-label="فيديو">' + ic('video', 18) + '<input type="file" id="chatVideo" accept="video/*" hidden></label>' +
+    '<label class="attach-btn" aria-label="ملف صوت">' + ic('mic', 18) + '<input type="file" id="chatAudio" accept="audio/*" hidden></label>' +
+    '<button class="attach-btn' + (window.__rec && window.__rec.state === 'recording' ? ' rec-on' : '') + '" data-act="mic" data-id="' + t.id + '" aria-label="' + (window.__rec && window.__rec.state === 'recording' ? 'اقفل وابعت' : 'سجل صوت') + '">' + (window.__rec && window.__rec.state === 'recording' ? ic('stop', 18) : ic('mic', 18)) + '</button>' +
     '<input class="input" id="msg-' + t.id + '" placeholder="اكتب رسالة…" aria-label="رسالة جديدة">' +
     '<button class="send" data-act="msend" data-id="' + t.id + '" aria-label="ابعت">' + ic('send', 20) + '</button></div>';
   return h;
@@ -1068,6 +1074,38 @@ document.addEventListener('click', async function (e) {
       save('joined', S.demo.joined); render(); return;
     }
 
+    if (act === 'mic') {
+      if (!LIVE) { S.hint = 'التسجيل شغال على النسخة الحقيقية بس.'; render(); return; }
+      var cur = window.__rec;
+      if (cur && cur.state === 'recording') { try { cur.stop(); } catch (e) {} return; }
+      if (!navigator.mediaDevices || !window.MediaRecorder) { S.hint = 'الموبايل ده مش بيسجل صوت. استخدم زر الملف الصوت.'; render(); return; }
+      var stream = null;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch (e) { S.hint = 'مش قادر أوصل للمايك. اسمح للمتصفح بالمايك وجرب تاني.'; render(); return; }
+      var chunks = [];
+      var mr = new MediaRecorder(stream);
+      mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+      mr.onstop = async function () {
+        try { stream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (e) {}
+        window.__rec = null;
+        var blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+        if (blob.size < 900) { S.hint = 'التسجيل قصير جدًا، جرب تاني.'; render(); return; }
+        S.hint = 'بابعت الرسالة الصوتية…'; render();
+        var type = blob.type || 'audio/webm';
+        var ext = type.indexOf('ogg') >= 0 ? 'ogg' : (type.indexOf('mp4') >= 0 ? 'm4a' : 'webm');
+        var file = new File([blob], 'voice-' + Date.now() + '.' + ext, { type: type });
+        var apath = await uploadMedia(file, 'chat', id);
+        if (!apath) { S.hint = 'الرسالة الصوتية مرفعتش.'; render(); return; }
+        await sb('/rest/v1/messages', { method: 'POST', body: { conversation_id: id, sender_id: S.me.id, body: ' ', audio_path: apath } });
+        S.hint = ''; await loadThread(id); render();
+      };
+      window.__rec = mr;
+      mr.start();
+      S.hint = 'بتسجل… دوس المايك تاني عشان تبعتها.';
+      render();
+      return;
+    }
+
     if (act === 'msend') {
       var vidInput = document.getElementById('chatVideo');
       var vidFile = vidInput && vidInput.files && vidInput.files[0];
@@ -1076,6 +1114,15 @@ document.addEventListener('click', async function (e) {
         var vpath = await uploadMedia(vidFile, 'chat', id);
         if (!vpath) { S.hint = 'الفيديو مرفعش.'; render(); return; }
         await sb('/rest/v1/messages', { method: 'POST', body: { conversation_id: id, sender_id: S.me.id, body: ' ', video_path: vpath } });
+        await loadThread(id); render(); return;
+      }
+      var audInput = document.getElementById('chatAudio');
+      var audFile = audInput && audInput.files && audInput.files[0];
+      if (audFile) {
+        if (audFile.size > 12 * 1024 * 1024) { S.hint = 'الرسالة الصوتية أكبر من ١٢ ميجا.'; render(); return; }
+        var apath0 = await uploadMedia(audFile, 'chat', id);
+        if (!apath0) { S.hint = 'الرسالة الصوتية مرفعتش.'; render(); return; }
+        await sb('/rest/v1/messages', { method: 'POST', body: { conversation_id: id, sender_id: S.me.id, body: ' ', audio_path: apath0 } });
         await loadThread(id); render(); return;
       }
       var photoInput = document.getElementById('chatPhoto');
