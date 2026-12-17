@@ -238,9 +238,9 @@ async function loadFeed() {
 
 async function loadCourses() {
   if (!LIVE) { S.courses = DEMO.courses; return; }
-  var rows = await sb('/rest/v1/courses?select=id,number,name,profiles(count)&order=number.asc');
+  var rows = await sb('/rest/v1/courses?select=id,number,name,description,points,profiles(count)&order=number.asc');
   S.courses = (rows || []).map(function (c) {
-    return { id: c.id, number: c.number, name: c.name, members: (c.profiles && c.profiles[0] && c.profiles[0].count) || 0 };
+    return { id: c.id, number: c.number, name: c.name, description: c.description || '', points: c.points || [], members: (c.profiles && c.profiles[0] && c.profiles[0].count) || 0 };
   });
 }
 
@@ -451,13 +451,13 @@ function courseRow(c) {
   var joined = isJoined(c.id);
   return '<div class="card course" data-go="#/courses/' + c.id + '" role="link" tabindex="0">' +
     '<a class="course-main" href="#/courses/' + c.id + '"><span class="cbadge">' + c.number + '</span>' +
-    '<span class="who"><strong>' + esc(c.name) + '</strong><span class="meta">' + c.members + ' عضو</span></span></a>' +
+    '<span class="who"><strong>' + esc(c.name) + '</strong><span class="meta">' + c.members + ' عضو' + (c.description ? ' · ' + esc(c.description) : '') + '</span></span></a>' +
     '<button class="btn' + (joined ? ' quiet' : '') + '" data-act="join" data-id="' + c.id + '">' + (joined ? 'عضو' : 'انضم') + '</button></div>';
 }
 
 function coursesHTML() {
   return '<h2 class="screen-title">الكورسات</h2>' + S.courses.map(courseRow).join('') +
-    '<p class="note">' + (LIVE ? 'أسماء الكورسات دي مؤقتة، وبتتغير من إعدادات المشروع.' : 'أسماء الكورسات دي مؤقتة، وبتتغير لأسماء كورساتك الحقيقية.') + '</p>';
+    '<p class="note">سنة دراسية واحدة = أربع كورسات تمريض، وكل كورس بامتحان في آخره وشهادة اجتياز، والتدريب العملي في مستشفى خاص. وفيه كورسات لغات لوحدها.</p>';
 }
 
 function courseHTML(id) {
@@ -470,6 +470,8 @@ function courseHTML(id) {
     '<span class="meta">' + c.members + ' عضو · جروب الكورس</span></div>' +
     '<button class="btn' + (joined ? ' quiet' : '') + '" data-act="join" data-id="' + c.id + '">' + (joined ? 'عضو' : 'انضم') + '</button></section>';
   if (!joined) h += '<p class="note">انت مش عضو في ' + esc(c.name) + ' لسه. اضغط «انضم» عشان تبقى مع الدفعة وتشوف منشوراتها.</p>';
+  if (c.description) h += '<p class="course-desc">' + esc(c.description) + '</p>';
+  if (c.points && c.points.length) h += '<div class="chips">' + c.points.map(function (x) { return '<span class="chip">' + esc(x) + '</span>'; }).join('') + '</div>';
   h += (LIVE ? '<div class="form" style="margin:2px 0 6px"><button class="pill" data-act="coursecompose" data-id="' + c.id + '">اكتب في جروب ' + esc(c.name) + '</button></div>' : '');
   if (S.composer && S.composeCourse === c.id) h += composerHTML();
   if (items.length) items.forEach(function (p) { h += postHTML(p); });
