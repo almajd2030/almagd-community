@@ -382,6 +382,9 @@ body.search-open .top-actions{display:none}
 .stories{background:#fff;border-radius:12px;padding:8px 10px;box-shadow:var(--shadow);gap:10px}
 .stories:has(> .story-card:only-child){display:none}
 .story-card{width:110px;height:170px}
+.msg-audio{width:230px;max-width:100%;margin-top:6px;display:block}
+.attach-btn.rec-on{background:#f3425f;color:#fff;border-radius:999px;animation:recpulse 1.2s ease-in-out infinite}
+@keyframes recpulse{0%,100%{opacity:1}50%{opacity:.55}}
 </style>
 </head>
 <body>
@@ -414,7 +417,7 @@ body.search-open .top-actions{display:none}
   <button class="close" id="installClose" type="button" aria-label="إغلاق">×</button>
 </div>
 
-<script src="app.js?v=20261218h"></script>
+<script src="app.js?v=20261218i"></script>
 <script>try{if(typeof SUPA==="undefined"||!SUPA.url){document.querySelector(".demo-strip").style.display="block"}}catch(e){document.querySelector(".demo-strip").style.display="block"}</script>
 <script id="mainFallback">setTimeout(function(){try{if(!document.getElementById("main").innerHTML){render();}}catch(e){}},700);</script>
 </body>
