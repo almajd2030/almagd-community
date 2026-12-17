@@ -595,6 +595,14 @@ function groupHTML() {
     '<div class="form" style="margin-top:10px"><button class="btn solid" data-act="creategroup">اعمل الجروب</button></div></section>';
 }
 
+function msgHTML(t, m) {
+  return '<div class="msg' + (m.from === 'me' ? ' mine' : '') + '">' +
+    (t && t.is_group && m.from !== 'me' ? '<span class="msg-who">' + esc(((t.members || []).filter(function (x) { return x.id === m.sender_id; }).map(function (x) { return x.name; })[0]) || '') + '</span>' : '') +
+    (m.photo ? '<img class="msg-photo" src="' + m.photo + '" alt="صورة" loading="lazy">' : '') +
+    (m.video ? '<video class="msg-video" src="' + m.video + '" controls playsinline preload="metadata"></video>' : '') +
+    '<p>' + esc(m.body) + '</p>' + (m.when ? '<time>' + esc(m.when) + '</time>' : '') + '</div>';
+}
+
 function chatHTML(id) {
   var t = S.thread;
   if (!t || t.id !== id) return '<div class="card empty"><p>بفتح المحادثة…</p></div>';
@@ -610,7 +618,8 @@ function chatHTML(id) {
   if (!(t.messages || []).length) h += '<p class="empty">لسه مفيش رسايل. اكتب أول واحدة.</p>';
   (t.messages || []).forEach(function (m, i) {
     var last = i === (t.messages.length - 1);
-    h += '<div class="msg' + (m.from === 'me' ? ' mine' : '') + '">' +
+    h += msgHTML(t, m);
+    if (false) h += '<div class="msg' + (m.from === 'me' ? ' mine' : '') + '">' +
       (t.is_group && m.from !== 'me' ? '<span class="msg-who">' + esc((t.members || []).filter(function (x) { return x.id === m.sender_id; }).map(function (x) { return x.name; })[0] || '') + '</span>' : '') +
       (m.photo ? '<img class="msg-photo" src="' + m.photo + '" alt="صورة" loading="lazy">' : '') +
       (m.video ? '<video class="msg-video" src="' + m.video + '" controls playsinline preload="metadata"></video>' : '') +
@@ -786,9 +795,7 @@ function startChatPoll(id) {
     var box = document.getElementById('threadBox');
     if (box) {
       var atBottom = true;
-      box.innerHTML = (S.thread.messages || []).map(function (m) {
-        return '<div class="msg' + (m.from === 'me' ? ' mine' : '') + '"><p>' + esc(m.body) + '</p>' + (m.when ? '<time>' + esc(m.when) + '</time>' : '') + '</div>';
-      }).join('');
+      box.innerHTML = (S.thread.messages || []).map(function (m) { return msgHTML(S.thread, m); }).join('');
     }
   }, 5000);
 }
