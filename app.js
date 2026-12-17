@@ -307,16 +307,26 @@ async function loadThread(id) {
   if (!LIVE) { S.thread = DEMO.threads.filter(function (t) { return t.id === id; })[0]; return; }
   var uid = S.session.user.id;
   var msgs = await sb('/rest/v1/messages?select=id,sender_id,body,photo_path,created_at&conversation_id=eq.' + id + '&order=created_at.asc&limit=300');
-  var members = await sb('/rest/v1/conversation_members?select=user_id,last_read_at,profiles(id,full_name,role)&conversation_id=eq.' + id);
+  var members = await sb('/rest/v1/conversation_members?select=user_id,last_read_at,profiles(id,full_name,role,avatar_path)&conversation_id=eq.' + id);
   var t = S.threads.filter(function (x) { return x.id === id; })[0];
   if (!t) {
     var cv = await sb('/rest/v1/conversations?select=id,title,is_group&id=eq.' + id);
     var c = (cv && cv[0]) ? cv[0] : {};
-    t = { id: id, is_group: !!c.is_group, title: c.title || null, name: c.is_group ? (c.title || 'جروب') : 'محادثة', memberCount: 0, peer_id: null, role: '', messages: null };
+    t = { id: id, is_group: !!c.is_group, title: c.title || null, name: c.is_group ? (c.title || 'جروب') : '', memberCount: 0, peer_id: null, role: '', messages: null };
   }
   t.memberCount = (members || []).length;
+  if (!t.is_group) {
+    var others0 = (t.members || []).filter(function (m) { return m.id !== uid; });
+    if (others0.length) {
+      t.peer_id = others0[0].id;
+      t.name = others0[0].name || t.name || 'محادثة';
+      t.role = others0[0].role || '';
+      t.peer_avatar = photoUrl(others0[0].avatar_path);
+    }
+    if (!t.name) t.name = 'محادثة';
+  }
   t.members = (members || []).map(function (m) {
-    return { id: m.user_id, name: (m.profiles && m.profiles.full_name) || '', role: (m.profiles && m.profiles.role) || '', lastRead: m.last_read_at };
+    return { id: m.user_id, name: (m.profiles && m.profiles.full_name) || '', role: (m.profiles && m.profiles.role) || '', avatar_path: (m.profiles && m.profiles.avatar_path) || null, lastRead: m.last_read_at };
   });
   var signedMap = {};
   var photoPaths = (msgs || []).filter(function (m) { return m.photo_path; }).map(function (m) { return m.photo_path; });
@@ -593,7 +603,7 @@ function chatHTML(id) {
     return others.every(function (m) { return m.lastRead && new Date(m.lastRead) >= new Date(msg.created_at); });
   };
   var h = '<div class="chat-head"><a class="back" href="#/chat" aria-label="رجوع للشات">' + ic('back', 20) + '</a>' +
-    (t.is_group ? '<span class="avatar group small" aria-hidden="true">' + ic('groups', 16) + '</span>' : avatar(initialsOf(t.name), { small: true, uid: t.peer_id, label: t.name })) +
+    (t.is_group ? '<span class="avatar group small" aria-hidden="true">' + ic('groups', 16) + '</span>' : avatar(initialsOf(t.name), { small: true, uid: t.peer_id, label: t.name, img: t.peer_avatar || null })) +
     '<div class="who"><strong>' + esc(t.name) + '</strong><span class="meta">' + (t.is_group ? (t.memberCount + ' عضو') : esc(t.role || '')) + '</span></div></div>' +
     '<div class="thread" id="threadBox">';
   if (!(t.messages || []).length) h += '<p class="empty">لسه مفيش رسايل. اكتب أول واحدة.</p>';
