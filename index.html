@@ -356,23 +356,41 @@ body.auth-mode .demo-strip{display:none}
 .dm-row:active{background:var(--ground)}
 .msg-video{display:block;max-width:220px;width:100%;border-radius:12px;margin-bottom:4px;background:#000}
 .chat-compose .attach-btn{flex:none}
+.top{flex-wrap:nowrap}
+.top-actions{display:flex;align-items:center;gap:4px;flex:none}
+.top .brand{margin-inline-start:auto}
+.search-top{display:none}
+body.search-open .search-top{display:flex;flex:1 1 auto;min-width:0}
+body.search-open .top-actions{display:none}
+.hometabs{display:flex;align-items:center;justify-content:space-around;gap:2px;padding:4px 6px 6px;border-bottom:1px solid var(--line);background:var(--page);position:relative}
+.htab{position:relative;display:grid;place-items:center;width:46px;height:40px;border:0;background:none;color:var(--ink2);border-radius:10px}
+.htab.on{color:var(--accent)}
+.htab .badge{position:absolute;top:2px;inset-inline-end:4px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:#e41e3f;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;line-height:1}
+.composer-row .avatar{position:relative}
+.composer-row .avatar .dot-on{position:absolute;bottom:0;inset-inline-end:0;width:11px;height:11px;border-radius:50%;background:#31a24c;border:2px solid #fff}
+.story-card{flex:none;width:104px;height:150px;border-radius:14px;overflow:hidden;position:relative;background:var(--ground);border:1px solid var(--line);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:0 0 8px;color:var(--ink);font-size:12px;font-weight:600;cursor:pointer}
+.story-card .sc-top{flex:1;width:100%;background:#dfe3e8;display:grid;place-items:center;color:var(--accent)}
+.story-card .sc-plus{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;border:2px solid #fff}
+@media (max-width:899px){
+  body.rail-open .rail{display:block;position:fixed;top:54px;bottom:56px;inset-inline-start:0;width:78%;max-width:320px;z-index:9997;background:#fff;overflow:auto;box-shadow:0 0 0 100vmax rgba(0,0,0,.35);padding:8px}
+  body.rail-open .rail::before{content:'الكورسات';display:block;font-weight:700;padding:6px 8px 10px}
+}
 </style>
 </head>
 <body>
 <div class="app">
   <header class="top">
     <a class="brand" href="#/"><img class="brand-mark" src="https://lqsfohecdodmfmahfbjj.supabase.co/storage/v1/object/public/photos/icon-192.png?v=bronze1" alt="">MJD BOOK</a>
-    <label class="search">
+    <div class="top-actions">
+      <button class="top-icon" data-act="railtoggle" aria-label="القائمة"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button class="top-icon" data-act="searchfocus" aria-label="بحث"><svg class="icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M11 18.1a7.1 7.1 0 1 0 0-14.2 7.1 7.1 0 0 0 0 14.2Zm5-2.1 4.1 4.1"/></svg></button>
+      <button class="top-icon" data-act="newpost" aria-label="منشور جديد"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="top-icon" data-act="refresh" aria-label="تحديث" title="تحديث"><svg class="icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5.5V11h-5.5"/></svg></button>
+    </div>
+    <label class="search search-top">
       <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M11 18.1a7.1 7.1 0 1 0 0-14.2 7.1 7.1 0 0 0 0 14.2Zm5-2.1 4.1 4.1"/></svg>
       <input id="search" type="search" placeholder="دوّر في المنشورات" aria-label="بحث في المنشورات" autocomplete="off">
     </label>
-    <a class="top-icon" href="#/chat" aria-label="الشات">
-      <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 11.6a7.9 7.9 0 0 1-11.5 7l-4.7 1.4 1.3-4.5A7.9 7.9 0 1 1 20.4 11.6Z"/></svg>
-    </a>
-    <button class="top-icon" data-act="refresh" aria-label="تحديث" title="تحديث"><svg class="icon" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5.5V11h-5.5"/></svg></button>
-    <a class="top-icon" href="#/notifications" aria-label="الإشعارات">
-      <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6a5.4 5.4 0 0 1 5.4 5.4c0 3.1.7 4.5 1.6 5.6.3.4 0 1-.5 1H5.5c-.5 0-.8-.6-.5-1 .9-1.1 1.6-2.5 1.6-5.6A5.4 5.4 0 0 1 12 3.6Zm-2 13.6a2 2 0 0 0 4 0"/></svg>
-    </a>
   </header>
   <p class="demo-strip">نسخة تجريبية: الأسماء والمنشورات والأرقام هنا أمثلة، مش ناس حقيقية.</p>
   <div class="body-area">
@@ -389,7 +407,7 @@ body.auth-mode .demo-strip{display:none}
   <button class="close" id="installClose" type="button" aria-label="إغلاق">×</button>
 </div>
 
-<script src="app.js?v=20261218d"></script>
+<script src="app.js?v=20261218e"></script>
 <script>try{if(typeof SUPA==="undefined"||!SUPA.url){document.querySelector(".demo-strip").style.display="block"}}catch(e){document.querySelector(".demo-strip").style.display="block"}</script>
 <script id="mainFallback">setTimeout(function(){try{if(!document.getElementById("main").innerHTML){render();}}catch(e){}},700);</script>
 </body>
