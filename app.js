@@ -446,7 +446,7 @@ function postHTML(p) {
 }
 
 function composerHTML() {
-  var h = '<section class="post"><div class="composer-row">' + avatar(initialsOf(S.me ? S.me.full_name : 'أ.م'), { admin: true, img: (S.me && S.me.avatar) || null });
+  var h = '<section class="post"><div class="composer-row">' + avatar(initialsOf(S.me ? S.me.full_name : 'أ.م'), { admin: true, img: (S.me && S.me.avatar) || null }).replace('</a>', '<span class="dot-on"></span></a>');
   if (S.composer) h += '<textarea class="textarea" id="composerText" rows="3" placeholder="' + (S.composeCourse ? 'اكتب حاجة لجروب الكورس…' : 'بتفكر في إيه يا أستاذ؟') + '" aria-label="منشور جديد"></textarea>';
   else h += '<button class="pill" data-act="composer">بتفكر في إيه يا أستاذ؟</button>';
   h += '</div>';
@@ -465,11 +465,27 @@ function composerHTML() {
 }
 
 function storiesHTML() {
-  var list = LIVE ? [] : DEMO.stories;
-  if (!list.length) return '';
-  var h = '<div class="stories"><div class="story"><span class="story-circle add">' + ic('plus', 20) + '</span><span class="story-name">قصتك</span></div>';
-  list.forEach(function (s) { h += '<div class="story"><span class="story-circle">' + esc(s.initials) + '</span><span class="story-name">' + esc(s.name) + '</span></div>'; });
-  return h + '</div>';
+  if (!LIVE) return '';
+  return '<div class="stories">' +
+    '<button class="story-card" data-act="storyadd"><span class="sc-top">' + ic('photo', 22) + '</span><span>صورة حديثة</span><span class="sc-plus">' + ic('plus', 16) + '</span></button>' +
+    '</div>';
+}
+
+function hometabsHTML() {
+  if (!LIVE) return '';
+  var un = (S.notifs || []).filter(function (n) { return n.unread; }).length;
+  var um = (S.threads || []).filter(function (t) { return t.unread; }).length;
+  var r = currentRoute();
+  function tab(href, on, icon, count, label) {
+    return '<a class="htab' + (on ? ' on' : '') + '" href="' + href + '" aria-label="' + label + '">' + ic(icon, 22) +
+      (count > 0 ? '<span class="badge">' + (count > 99 ? '99+' : count) + '</span>' : '') + '</a>';
+  }
+  return '<nav class="hometabs">' +
+    tab('#/notifications', r === '/notifications', 'bell', un, 'الإشعارات') +
+    tab('#/chat', r === '/chat', 'chat', um, 'الشات') +
+    tab('#/courses', r === '/courses', 'groups', 0, 'الكورسات') +
+    tab('#/me', r === '/me', 'person', 0, 'حسابى') +
+    '</nav>';
 }
 
 function homeHTML() {
@@ -477,7 +493,7 @@ function homeHTML() {
   var items = S.feed.slice();
   if (term) items = items.filter(function (p) { return (p.body + ' ' + p.author).indexOf(term) >= 0; });
   var h = '';
-  if (!term) h += storiesHTML() + composerHTML();
+  if (!term) h += hometabsHTML() + composerHTML() + storiesHTML();
   else h += '<p class="search-note">' + items.length + ' نتيجة عن «' + esc(term) + '»</p>';
   items.forEach(function (p) { h += postHTML(p); });
   if (!items.length) h += '<p class="empty">مفيش حاجة هنا لسه.</p>';
@@ -848,6 +864,10 @@ document.addEventListener('click', async function (e) {
   if (!el) return;
   var act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
   try {
+    if (act === 'railtoggle') { document.body.classList.toggle('rail-open'); return; }
+    if (act === 'searchfocus') { document.body.classList.add('search-open'); var si = document.getElementById('search'); if (si) si.focus(); return; }
+    if (act === 'newpost') { if (!S.composer) { S.composer = true; render(); } var ct0 = document.getElementById('composerText'); if (ct0) { ct0.focus(); ct0.scrollIntoView({ block: 'center' }); } return; }
+    if (act === 'storyadd') { if (!S.composer) { S.composer = true; render(); } var pi0 = document.getElementById('photoInput'); if (pi0) pi0.click(); return; }
     if (act === 'refresh') {
       if (window.__refreshNow) window.__refreshNow();
       else { await quietRefresh(); render(); }
