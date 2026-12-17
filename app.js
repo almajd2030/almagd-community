@@ -436,7 +436,7 @@ function postHTML(p) {
 
 function composerHTML() {
   var h = '<section class="post"><div class="composer-row">' + avatar(initialsOf(S.me ? S.me.full_name : 'أ.م'), { admin: true, img: (S.me && S.me.avatar) || null });
-  if (S.composer) h += '<textarea class="textarea" id="composerText" rows="3" placeholder="بتفكر في إيه يا أستاذ؟" aria-label="منشور جديد"></textarea>';
+  if (S.composer) h += '<textarea class="textarea" id="composerText" rows="3" placeholder="' + (S.composeCourse ? 'اكتب حاجة لجروب الكورس…' : 'بتفكر في إيه يا أستاذ؟') + '" aria-label="منشور جديد"></textarea>';
   else h += '<button class="pill" data-act="composer">بتفكر في إيه يا أستاذ؟</button>';
   h += '</div>';
   if (S.composer) {
@@ -503,8 +503,7 @@ function courseHTML(id) {
   if (!joined) h += '<p class="note">انت مش عضو في ' + esc(c.name) + ' لسه. اضغط «انضم» عشان تبقى مع الدفعة وتشوف منشوراتها.</p>';
   if (c.description) h += '<p class="course-desc">' + esc(c.description) + '</p>';
   if (c.points && c.points.length) h += '<div class="chips">' + c.points.map(function (x) { return '<span class="chip">' + esc(x) + '</span>'; }).join('') + '</div>';
-  h += (LIVE ? '<div class="form" style="margin:2px 0 6px"><button class="pill" data-act="coursecompose" data-id="' + c.id + '">اكتب في جروب ' + esc(c.name) + '</button></div>' : '');
-  if (S.composer && S.composeCourse === c.id) h += composerHTML();
+  if (LIVE) { S.composer = true; S.composeCourse = c.id; S.composeAnnounce = false; h += composerHTML(); }
   if (items.length) items.forEach(function (p) { h += postHTML(p); });
   else h += '<div class="card empty"><p>لسه مفيش منشورات في الكورس ده.</p><p class="meta">أول منشور من الإدارة هيفتح الكلام.</p></div>';
   return h;
@@ -725,6 +724,7 @@ function render() {
 async function routeChanged() {
   var r = currentRoute();
   S.view = r;
+  if (r.indexOf('/courses/') !== 0 && S.composeCourse) { S.composer = false; S.composeCourse = null; S.composeAnnounce = false; }
   if (r === '/notifications') setTimeout(markNotifsRead, 800);
   if (r.indexOf('/profile/') === 0) { try { await loadMember(r.split('/profile/')[1]); } catch (e) {} render(); }
   else if (r === '/chat') { try { await loadChats(); } catch (e) {} render(); }
@@ -1130,9 +1130,17 @@ function feedSig() {
   });
 }
 
+function composerBusy() {
+  if (!S.composer) return false;
+  var ct = document.getElementById('composerText');
+  if (!ct) return false;
+  if (document.activeElement === ct) return true;
+  return !!(ct.value && ct.value.trim());
+}
+
 async function quietRefresh() {
   if (!LIVE || !S.session || document.hidden) return;
-  if (S.composer) return;
+  if (composerBusy()) return;
   if (S.editing && Object.keys(S.editing).some(function (k) { return S.editing[k]; })) return;
   var ae = document.activeElement;
   if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
@@ -1161,7 +1169,7 @@ function startLiveRefresh() {
 
 /* ---------------- pull to refresh ---------------- */
 function ptrBlocked() {
-  if (S.composer) return true;
+  if (composerBusy()) return true;
   if (S.editing && Object.keys(S.editing).some(function (k) { return S.editing[k]; })) return true;
   var dirty = [].slice.call(document.querySelectorAll('.main input, .main textarea')).some(function (el) { return el.value && el.value.trim(); });
   if (dirty) return true;
