@@ -442,9 +442,15 @@ function homeHTML() {
   return h + '<p class="end">خلصت آخر المنشورات.</p>';
 }
 
+function isJoined(id) {
+  if (!LIVE) return S.demo.joined.indexOf(id) >= 0;
+  return !!(S.me && S.me.course_id && S.me.course_id === id);
+}
+
 function courseRow(c) {
-  var joined = S.demo.joined.indexOf(c.id) >= 0;
-  return '<div class="card course"><a class="course-main" href="#/courses/' + c.id + '"><span class="cbadge">' + c.number + '</span>' +
+  var joined = isJoined(c.id);
+  return '<div class="card course" data-go="#/courses/' + c.id + '" role="link" tabindex="0">' +
+    '<a class="course-main" href="#/courses/' + c.id + '"><span class="cbadge">' + c.number + '</span>' +
     '<span class="who"><strong>' + esc(c.name) + '</strong><span class="meta">' + c.members + ' عضو</span></span></a>' +
     '<button class="btn' + (joined ? ' quiet' : '') + '" data-act="join" data-id="' + c.id + '">' + (joined ? 'عضو' : 'انضم') + '</button></div>';
 }
@@ -457,12 +463,13 @@ function coursesHTML() {
 function courseHTML(id) {
   var c = S.courses.filter(function (x) { return x.id === id; })[0];
   if (!c) return '<p class="empty">الكورس مش موجود.</p>';
-  var joined = S.demo.joined.indexOf(c.id) >= 0;
+  var joined = isJoined(c.id);
   var items = S.feed.filter(function (p) { return p.course_id === c.id; });
   var h = '<a class="back" href="#/courses">' + ic('back', 18) + ' الكورسات</a>' +
     '<section class="card course-head"><span class="cbadge big">' + c.number + '</span><div class="who"><strong>' + esc(c.name) + '</strong>' +
     '<span class="meta">' + c.members + ' عضو · جروب الكورس</span></div>' +
     '<button class="btn' + (joined ? ' quiet' : '') + '" data-act="join" data-id="' + c.id + '">' + (joined ? 'عضو' : 'انضم') + '</button></section>';
+  if (!joined) h += '<p class="note">انت مش عضو في ' + esc(c.name) + ' لسه. اضغط «انضم» عشان تبقى مع الدفعة وتشوف منشوراتها.</p>';
   h += (LIVE ? '<div class="form" style="margin:2px 0 6px"><button class="pill" data-act="coursecompose" data-id="' + c.id + '">اكتب في جروب ' + esc(c.name) + '</button></div>' : '');
   if (S.composer && S.composeCourse === c.id) h += composerHTML();
   if (items.length) items.forEach(function (p) { h += postHTML(p); });
@@ -746,7 +753,7 @@ document.addEventListener('change', async function (e) {
 /* ---------------- actions ---------------- */
 document.addEventListener('click', function (e) {
   var go = e.target.closest('[data-go]');
-  if (go && !e.target.closest('a')) { e.preventDefault(); location.hash = go.getAttribute('data-go'); }
+  if (go && !e.target.closest('a') && !e.target.closest('[data-act]')) { e.preventDefault(); location.hash = go.getAttribute('data-go'); }
 });
 document.addEventListener('keydown', function (e) {
   if (e.key !== 'Enter' && e.key !== ' ') return;
