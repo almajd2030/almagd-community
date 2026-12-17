@@ -1137,6 +1137,86 @@ function startLiveRefresh() {
   window.addEventListener('focus', function () { quietRefresh(); });
 }
 
+/* ---------------- pull to refresh ---------------- */
+function ptrBlocked() {
+  if (S.composer) return true;
+  if (S.editing && Object.keys(S.editing).some(function (k) { return S.editing[k]; })) return true;
+  var dirty = [].slice.call(document.querySelectorAll('.main input, .main textarea')).some(function (el) { return el.value && el.value.trim(); });
+  if (dirty) return true;
+  var ae = document.activeElement;
+  if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA') && ae.value && ae.value.trim()) return true;
+  return false;
+}
+
+function setupPullToRefresh() {
+  if (!LIVE) return;
+  var main = document.querySelector('.main');
+  if (!main || main.__ptr) return;
+  main.__ptr = true;
+  var THRESH = 64, MAXP = 96, DAMP = 0.55;
+  var ind = document.getElementById('ptrInd');
+  if (!ind) {
+    ind = document.createElement('div');
+    ind.id = 'ptrInd';
+    ind.className = 'ptr';
+    ind.setAttribute('role', 'status');
+    ind.innerHTML = '<span class="ptr-ic"></span><span class="ptr-tx">اسحب لتحديث المنشورات</span>';
+    document.body.appendChild(ind);
+  }
+  var tx = ind.querySelector('.ptr-tx');
+  var startY = null, pull = 0, busy = false, active = false;
+
+  function paint(p) {
+    pull = p;
+    ind.style.transform = 'translate(-50%, ' + Math.round(Math.min(p, MAXP) - 58) + 'px)';
+    ind.style.opacity = p > 3 ? '1' : '0';
+    ind.classList.toggle('ready', p >= THRESH && !busy);
+    if (!busy) tx.textContent = p >= THRESH ? 'سيب عشان يحدّث' : 'اسحب لتحديث المنشورات';
+  }
+
+  function finish(msg) {
+    busy = false;
+    ind.classList.remove('busy');
+    tx.textContent = msg;
+    setTimeout(function () { if (!busy) paint(0); }, 900);
+  }
+
+  function release() {
+    if (pull < THRESH) { paint(0); return; }
+    if (ptrBlocked()) { paint(THRESH); finish('خلّص اللي بتكتبه الأول'); return; }
+    busy = true;
+    ind.classList.add('busy');
+    tx.textContent = 'بيحدّث…';
+    paint(THRESH);
+    var p = Promise.resolve(quietRefresh());
+    p.then(function () { finish('اتحدّث'); }, function () { finish('مش قادر يحدّث'); });
+  }
+
+  main.addEventListener('touchstart', function (e) {
+    if (busy) { active = false; return; }
+    if (main.scrollTop > 0 || e.touches.length !== 1) { active = false; return; }
+    active = true; startY = e.touches[0].clientY;
+  }, { passive: true });
+
+  main.addEventListener('touchmove', function (e) {
+    if (!active || startY === null) return;
+    if (main.scrollTop > 0) { active = false; paint(0); return; }
+    var dy = e.touches[0].clientY - startY;
+    if (dy <= 0) { paint(0); return; }
+    paint(Math.min(MAXP, dy * DAMP));
+    if (pull > 8 && e.cancelable) e.preventDefault();
+  }, { passive: false });
+
+  main.addEventListener('touchend', function () {
+    if (!active) return;
+    active = false; startY = null;
+    release();
+  });
+  main.addEventListener('touchcancel', function () {
+    active = false; startY = null; paint(0);
+  });
+}
+
 /* ---------------- boot ---------------- */
 (function resetRouteOnOpen() {
   try {
@@ -1156,5 +1236,6 @@ function startLiveRefresh() {
   } catch (e) { console.warn('refresh', e); }
   render();
   try { await routeChanged(); } catch (e) { console.warn('route', e); }
+  setupPullToRefresh();
   startLiveRefresh();
 })();
