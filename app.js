@@ -524,14 +524,32 @@ function notificationsHTML() {
   return h;
 }
 
+async function openDM(otherId) {
+  if (!LIVE || !S.me || !otherId) return;
+  var uid = S.me.id;
+  try {
+    var mine = await sb('/rest/v1/conversation_members?select=conversation_id&user_id=eq.' + uid);
+    var ids = (mine || []).map(function (m) { return m.conversation_id; });
+    if (ids.length) {
+      var rows = await sb('/rest/v1/conversation_members?select=conversation_id,user_id&conversation_id=in.(' + ids.join(',') + ')');
+      var byConv = {};
+      (rows || []).forEach(function (r) { (byConv[r.conversation_id] = byConv[r.conversation_id] || []).push(r.user_id); });
+      var hit = Object.keys(byConv).filter(function (cid) { return byConv[cid].length === 2 && byConv[cid].indexOf(otherId) >= 0; })[0];
+      if (hit) { location.hash = '#/chat/' + hit; return; }
+    }
+  } catch (e) {}
+  var conv = await sb('/rest/v1/conversations', { method: 'POST', body: {}, prefer: 'return=representation' });
+  var cid = conv && conv[0] ? conv[0].id : null;
+  if (!cid) { S.hint = 'مش قادر أفتح محادثة دلوقتي.'; render(); return; }
+  await sb('/rest/v1/conversation_members', { method: 'POST', body: [{ conversation_id: cid, user_id: uid }, { conversation_id: cid, user_id: otherId }] });
+  location.hash = '#/chat/' + cid;
+}
+
 function chatsHTML() {
   var h = '<h2 class="screen-title">الدردشات</h2>';
-  if (LIVE) h += '<div class="form" style="margin-bottom:6px"><input class="input" id="newChatEmail" placeholder="إيميل أو اسم الزميل" aria-label="إيميل أو اسم الزميل">' +
-    '<button class="btn" data-act="newchat">ابدأ</button></div>' +
-    '<a class="btn quiet" href="#/chat/new" style="align-self:flex-start;margin-bottom:6px">' + ic('groups', 17) + ' جروب جديد</a>';
+  if (LIVE) h += '<a class="btn quiet" href="#/chat/new" style="align-self:flex-start;margin-bottom:6px">' + ic('groups', 17) + ' جروب جديد</a>';
   if (!S.threads.length) {
-    h += '<div class="card empty"><p>لسه مفيش محادثات.</p><p class="meta">ابدأ محادثة مع زميل من الخانة اللي فوق، أو اعمل جروب لكورسك.</p></div>';
-    return h;
+    h += '<div class="card empty"><p>لسه مفيش محادثات.</p><p class="meta">اختار أى زميل من تحت وابدأ تكلمه، أو اعمل جروب لكورسك.</p></div>';
   }
   S.threads.forEach(function (t) {
     h += '<div class="card chat-row" data-go="#/chat/' + t.id + '" role="link" tabindex="0">' +
@@ -540,6 +558,17 @@ function chatsHTML() {
       '<span class="meta">' + esc(t.preview || '') + '</span></span>' +
       '<span class="chat-meta">' + (t.unread ? '<i class="unread-dot" aria-label="جديد"></i>' : '') + '<span class="meta">' + esc(t.when || '') + '</span></span></div>';
   });
+  if (LIVE) {
+    var ppl = S.people || [];
+    h += '<h2 class="screen-title">كل الأعضاء</h2>';
+    if (!ppl.length) h += '<p class="empty">مفيش أعضاء تانيين لسه.</p>';
+    else h += '<div class="dm-list">' + ppl.map(function (p) {
+      return '<button class="dm-row" data-act="dm" data-id="' + p.id + '">' +
+        '<span class="avatar small" aria-hidden="true">' + (p.avatar_path ? '<img src="' + photoUrl(p.avatar_path) + '" alt="">' : esc(initialsOf(p.full_name))) + '</span>' +
+        '<span class="who"><strong>' + esc(p.full_name) + '</strong><span class="meta">' + esc(p.role === 'الإدارة' ? 'الإدارة' : 'طالب') + '</span></span>' +
+        '<span class="dm-go">' + ic('chat', 18) + '</span></button>';
+    }).join('') + '</div>';
+  }
   return h;
 }
 
@@ -727,7 +756,7 @@ async function routeChanged() {
   if (r.indexOf('/courses/') !== 0 && S.composeCourse) { S.composer = false; S.composeCourse = null; S.composeAnnounce = false; }
   if (r === '/notifications') setTimeout(markNotifsRead, 800);
   if (r.indexOf('/profile/') === 0) { try { await loadMember(r.split('/profile/')[1]); } catch (e) {} render(); }
-  else if (r === '/chat') { try { await loadChats(); } catch (e) {} render(); }
+  else if (r === '/chat') { try { await loadChats(); } catch (e) {} try { await loadPeople(); } catch (e) {} render(); }
   else if (r === '/chat/new') { try { await loadPeople(); } catch (e) {} render(); }
   else if (r.indexOf('/chat/') === 0) { await loadThread(r.split('/')[2]); render(); }
   else render();
@@ -1036,6 +1065,8 @@ document.addEventListener('click', async function (e) {
       location.hash = '#/chat/' + gid;
       return;
     }
+
+    if (act === 'dm') { await openDM(id); return; }
 
     if (act === 'newchat') {
       var em = (document.getElementById('newChatEmail').value || '').trim();
