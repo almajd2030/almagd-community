@@ -871,10 +871,7 @@ document.addEventListener('keydown', function (e) {
 });
 
 /* ---------- voice & video calls (WebRTC + signaling rows) ---------- */
-var ICE_CFG = { iceServers: [
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turns:openrelay.metered.ca:443'], username: 'openrelayproject', credential: 'openrelayproject' }
-] };
+var ICE_CFG = (window.TURN_CFG && window.TURN_CFG.iceServers && window.TURN_CFG.iceServers.length) ? window.TURN_CFG : { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
 var CALL = { on: false, convId: null, media: 'voice', role: null, pc: null, local: null, remote: null, lastId: 0, poll: null, answerTimer: null, name: '', muted: false, camOff: false, seenInvite: 0 };
 
 function callLayer() {
