@@ -23,6 +23,7 @@ const ICON = {
   send:'M20.4 3.6 3.6 10.9l6.6 2.6 2.6 6.6zm0 0-6.7 15.1-3.5-7.6',
   mic:'M12 15.4a3.2 3.2 0 0 0 3.2-3.2V6.2a3.2 3.2 0 0 0-6.4 0v6a3.2 3.2 0 0 0 3.2 3.2ZM6.4 11.6a5.6 5.6 0 0 0 11.2 0M12 17.2V21',
   stop:'M7.5 7.5h9v9h-9z',
+  phone:'M7.5 4.5 9.8 9l-2 1.7c.9 2.4 2.9 4.4 5.3 5.3l1.7-2 4.5 2.3-.6 2.4c-.2.8-1 1.3-1.8 1.2C10.5 19.2 4.8 13.5 4 7.1c-.1-.9.4-1.6 1.2-1.8z',
   photo:'M4 5.6h16v12.8H4zM8.4 10.2a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6ZM4 15.6l4.6-4.2 4 3.6 3-2.6L20 16',
   video:'M4 6.4h11v11.2H4zM15 11.4l5-3.2v7.6l-5-3.2z',
   pin:'M9 4h6l-.8 5.2 3 3.2H6.8l3-3.2zM12 12.4V20',
@@ -304,6 +305,7 @@ async function loadChats() {
     };
   }).sort(function (a, b) { return (a.lastAt < b.lastAt) ? 1 : -1; });
 }
+  try { callWatchAll(); } catch (e) {}
 
 async function loadThread(id) {
   if (!LIVE) { S.thread = DEMO.threads.filter(function (t) { return t.id === id; })[0]; return; }
@@ -633,7 +635,9 @@ function chatHTML(id) {
   };
   var h = '<div class="chat-head"><a class="back" href="#/chat" aria-label="رجوع للشات">' + ic('back', 20) + '</a>' +
     (t.is_group ? '<span class="avatar group small" aria-hidden="true">' + ic('groups', 16) + '</span>' : avatar(initialsOf(t.name), { small: true, uid: t.peer_id, label: t.name, img: t.peer_avatar || null })) +
-    '<div class="who"><strong>' + esc(t.name) + '</strong><span class="meta">' + (t.is_group ? (t.memberCount + ' عضو') : esc(t.role || '')) + '</span></div></div>' +
+    '<div class="who"><strong>' + esc(t.name) + '</strong><span class="meta">' + (t.is_group ? (t.memberCount + ' عضو') : esc(t.role || '')) + '</span></div>' +
+    '<button class="call-ico" data-act="call" data-kind="voice" data-id="' + t.id + '" aria-label="مكالمة صوت">' + ic('phone', 18) + '</button>' +
+    '<button class="call-ico" data-act="call" data-kind="video" data-id="' + t.id + '" aria-label="مكالمة فيديو">' + ic('video', 18) + '</button></div>' +
     '<div class="thread" id="threadBox">';
   if (!(t.messages || []).length) h += '<p class="empty">لسه مفيش رسايل. اكتب أول واحدة.</p>';
   (t.messages || []).forEach(function (m, i) {
@@ -865,11 +869,185 @@ document.addEventListener('keydown', function (e) {
   var go = e.target.closest && e.target.closest('[data-go]');
   if (go) { e.preventDefault(); location.hash = go.getAttribute('data-go'); }
 });
+
+/* ---------- voice & video calls (WebRTC + signaling rows) ---------- */
+var ICE_CFG = { iceServers: [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turns:openrelay.metered.ca:443'], username: 'openrelayproject', credential: 'openrelayproject' }
+] };
+var CALL = { on: false, convId: null, media: 'voice', role: null, pc: null, local: null, remote: null, lastId: 0, poll: null, answerTimer: null, name: '', muted: false, camOff: false, seenInvite: 0 };
+
+function callLayer() {
+  var d = document.getElementById('callLayer');
+  if (!d) { d = document.createElement('div'); d.id = 'callLayer'; document.body.appendChild(d); }
+  return d;
+}
+function callRender(state, sub) {
+  var d = callLayer();
+  var isVideo = CALL.media === 'video';
+  d.innerHTML = '<div class="call-card">' +
+    '<div class="call-top"><strong>' + esc(CALL.name || 'مكالمة') + '</strong><span>' + esc(state || '') + '</span></div>' +
+    (isVideo ? '<div class="call-videos"><video id="callRemote" autoplay playsinline></video><video id="callLocal" autoplay playsinline muted></video></div>'
+             : '<div class="call-avatar">' + ic('person', 44) + '</div>') +
+    (sub ? '<div class="call-sub">' + esc(sub) + '</div>' : '') +
+    '<div class="call-btns">' +
+      (isVideo ? '<button class="call-btn" data-act="callcam">' + (CALL.camOff ? 'شغّل الكاميرا' : 'اقفل الكاميرا') + '</button>' : '') +
+      '<button class="call-btn" data-act="callmute">' + (CALL.muted ? 'شغّل الصوت' : 'اكتم') + '</button>' +
+      '<button class="call-btn end" data-act="callend">اقفل</button>' +
+    '</div></div>';
+  if (CALL.local) { var lv = document.getElementById('callLocal'); if (lv) lv.srcObject = CALL.local; }
+  if (CALL.remote) { var rv = document.getElementById('callRemote'); if (rv) rv.srcObject = CALL.remote; }
+}
+var Sig = { ws: null, open: false, q: [], joins: {}, handlers: {}, hb: null };
+function sigInit() {
+  if (Sig.ws) return;
+  var ws = new WebSocket(SUPA.url.replace('https://', 'wss://') + '/realtime/v1/websocket?apikey=' + SUPA.key + '&vsn=1.0.0');
+  Sig.ws = ws;
+  ws.onopen = function () {
+    Sig.open = true;
+    Object.keys(Sig.handlers).forEach(function (t) { sigJoin(t); });
+    Sig.q.forEach(function (o) { try { ws.send(JSON.stringify(o)); } catch (e) {} });
+    Sig.q = [];
+  };
+  ws.onmessage = function (e) {
+    try {
+      var m = JSON.parse(e.data);
+      if (m.event === 'broadcast' && m.payload && m.payload.event === 'sig' && Sig.handlers[m.topic]) Sig.handlers[m.topic](m.payload.payload);
+    } catch (er) {}
+  };
+  ws.onclose = function () { Sig.open = false; Sig.ws = null; Sig.joins = {}; setTimeout(function () { if (S.session) sigInit(); }, 4000); };
+  if (!Sig.hb) Sig.hb = setInterval(function () { try { if (Sig.ws && Sig.ws.readyState === 1) Sig.ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: 'hb' })); } catch (e) {} }, 25000);
+}
+function sigJoin(topic) {
+  if (!Sig.open || Sig.joins[topic]) return;
+  Sig.joins[topic] = 1;
+  try { Sig.ws.send(JSON.stringify({ topic: topic, event: 'phx_join', payload: { config: { broadcast: { self: false } } }, ref: 'j' })); } catch (e) {}
+}
+function sigWatch(topic, fn) {
+  sigInit();
+  Sig.handlers[topic] = fn;
+  if (Sig.open) sigJoin(topic);
+}
+function sigEmit(topic, msg) {
+  var o = { topic: topic, event: 'broadcast', payload: { type: 'broadcast', event: 'sig', payload: msg }, ref: 'm' };
+  if (Sig.open && Sig.ws && Sig.ws.readyState === 1) { try { Sig.ws.send(JSON.stringify(o)); } catch (e) {} }
+  else Sig.q.push(o);
+}
+function callTopic(convId) { return 'realtime:call:' + convId; }
+function callWatchAll() {
+  if (!LIVE || !S.session) return;
+  sigInit();
+  (S.threads || []).forEach(function (t) { if (t && t.id) sigWatch(callTopic(t.id), onCallSignal); });
+}
+function onCallSignal(m) {
+  if (!m || m.from === S.me.id) return;
+  var conv = m.conv;
+  if (m.t === 'invite') {
+    if (CALL.on) { sigEmit(callTopic(conv), { t: 'busy', conv: conv, from: S.me.id }); return; }
+    if (CALL.pending) return;
+    CALL.pending = { convId: conv, media: m.media || 'voice', name: m.name || 'مكالمة' };
+    CALL.pendingMedia = m.media || 'voice';
+    var l = callLayer();
+    l.innerHTML = '<div class="call-card incoming"><div class="call-top"><strong>' + esc(m.name || 'مكالمة') + '</strong><span>' + (m.media === 'video' ? 'مكالمة فيديو' : 'مكالمة صوت') + '</span></div>' +
+      '<div class="call-avatar">' + ic('person', 44) + '</div>' +
+      '<div class="call-btns"><button class="call-btn" data-act="callaccept">رد</button><button class="call-btn end" data-act="calldecline">ارفض</button></div></div>';
+    return;
+  }
+  if (m.t === 'busy' && CALL.on && CALL.role === 'caller') { callEnd('مشغول في مكالمة تانية.'); return; }
+  if (m.t === 'accept' && CALL.on && CALL.role === 'caller' && !CALL.pc) { clearTimeout(CALL.answerTimer); callMakeOffer(conv); return; }
+  if (m.t === 'offer' && CALL.on && CALL.role === 'callee' && !CALL.pc) { callTakeOffer(conv, m.sdp); return; }
+  if (m.t === 'answer' && CALL.pc) { try { CALL.pc.setRemoteDescription(new RTCSessionDescription(m.sdp)); } catch (e) {} return; }
+  if (m.t === 'ice' && CALL.pc) { try { CALL.pc.addIceCandidate(new RTCIceCandidate(m.c)); } catch (e) {} return; }
+  if (m.t === 'end') { if (CALL.on) callEnd('المكالمة اتقفلت.', true); return; }
+}
+async function callGetMedia(media) {
+  var c = media === 'video' ? { audio: true, video: { facingMode: 'user' } } : { audio: true, video: false };
+  return await navigator.mediaDevices.getUserMedia(c);
+}
+async function callPC(convId) {
+  var pc = new RTCPeerConnection(ICE_CFG);
+  pc.onicecandidate = function (e) { if (e.candidate) { try { sigEmit(callTopic(convId), { t: 'ice', conv: convId, from: S.me.id, c: e.candidate.toJSON() }); } catch (er) {} } };
+  pc.ontrack = function (e) { CALL.remote = e.streams[0]; var rv = document.getElementById('callRemote'); if (rv) rv.srcObject = CALL.remote; };
+  pc.onconnectionstatechange = function () {
+    if (pc.connectionState === 'connected') callRender('شغالة', 'متصل');
+    if (pc.connectionState === 'failed') callRender('المكالمة وقعت', 'الشبكة قطعت');
+  };
+  CALL.pc = pc;
+  return pc;
+}
+async function callStart(convId, media) {
+  if (!LIVE || !S.session || !S.me) return;
+  if (CALL.on) return;
+  CALL.on = true; CALL.convId = convId; CALL.media = media || 'voice'; CALL.role = 'caller';
+  CALL.name = (S.thread && S.thread.id === convId) ? (S.thread.name || 'مكالمة') : 'مكالمة';
+  sigWatch(callTopic(convId), onCallSignal);
+  callRender('بنتصل…');
+  sigEmit(callTopic(convId), { t: 'invite', conv: convId, from: S.me.id, media: CALL.media, name: S.me.full_name });
+  CALL.answerTimer = setTimeout(function () { if (CALL.on && CALL.role === 'caller' && !CALL.pc) callEnd('محدش رد على المكالمة.'); }, 45000);
+}
+async function callMakeOffer(convId) {
+  try { CALL.local = await callGetMedia(CALL.media); } catch (e) { sigEmit(callTopic(convId), { t: 'end', conv: convId, from: S.me.id, reason: 'media' }); callEnd('مفيش مايك أو كاميرا على الجهاز ده.'); return; }
+  var pc = await callPC(convId);
+  CALL.local.getTracks().forEach(function (t) { pc.addTrack(t, CALL.local); });
+  callRender('بنجهز…');
+  var offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  sigEmit(callTopic(convId), { t: 'offer', conv: convId, from: S.me.id, sdp: pc.localDescription });
+}
+async function callTakeOffer(convId, sdp) {
+  try { CALL.local = await callGetMedia(CALL.media); } catch (e) { sigEmit(callTopic(convId), { t: 'end', conv: convId, from: S.me.id, reason: 'media' }); callEnd('مفيش مايك أو كاميرا على الجهاز ده.'); return; }
+  var pc = await callPC(convId);
+  CALL.local.getTracks().forEach(function (t) { pc.addTrack(t, CALL.local); });
+  await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+  var ans = await pc.createAnswer();
+  await pc.setLocalDescription(ans);
+  sigEmit(callTopic(convId), { t: 'answer', conv: convId, from: S.me.id, sdp: pc.localDescription });
+  callRender('شغالة');
+}
+async function callAcceptInvite(convId, media, name) {
+  if (CALL.on) return;
+  CALL.on = true; CALL.convId = convId; CALL.media = media || 'voice'; CALL.role = 'callee'; CALL.name = name || 'مكالمة';
+  sigWatch(callTopic(convId), onCallSignal);
+  callRender('بنوصل…');
+  sigEmit(callTopic(convId), { t: 'accept', conv: convId, from: S.me.id });
+}
+async function callEnd(msg, remote) {
+  if (!CALL.on) { var dl = document.getElementById('callLayer'); if (dl) dl.innerHTML = ''; return; }
+  var convId = CALL.convId;
+  CALL.on = false;
+  clearTimeout(CALL.answerTimer);
+  if (!remote) { try { sigEmit(callTopic(convId), { t: 'end', conv: convId, from: S.me.id }); } catch (e) {} }
+  try { if (CALL.pc) CALL.pc.close(); } catch (e) {}
+  try { if (CALL.local) CALL.local.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+  CALL.pc = null; CALL.local = null; CALL.remote = null; CALL.role = null;
+  var d = document.getElementById('callLayer'); if (d) d.innerHTML = '';
+  if (msg) { S.hint = msg; render(); }
+}
+function callToggleMute() {
+  if (!CALL.local) return;
+  CALL.muted = !CALL.muted;
+  CALL.local.getAudioTracks().forEach(function (t) { t.enabled = !CALL.muted; });
+  callRender(document.querySelector('#callLayer .call-top span') ? document.querySelector('#callLayer .call-top span').textContent : '');
+}
+function callToggleCam() {
+  if (!CALL.local) return;
+  CALL.camOff = !CALL.camOff;
+  CALL.local.getVideoTracks().forEach(function (t) { t.enabled = !CALL.camOff; });
+  callRender(document.querySelector('#callLayer .call-top span') ? document.querySelector('#callLayer .call-top span').textContent : '');
+}
+
+
 document.addEventListener('click', async function (e) {
   var el = e.target.closest('[data-act]');
   if (!el) return;
   var act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
   try {
+    if (act === 'call') { await callStart(id, el.getAttribute('data-kind') || 'voice'); return; }
+    if (act === 'callend') { await callEnd(''); return; }
+    if (act === 'callmute') { callToggleMute(); return; }
+    if (act === 'callcam') { callToggleCam(); return; }
+    if (act === 'callaccept') { if (CALL.pending) { var cp = CALL.pending; CALL.pending = null; await callAcceptInvite(cp.convId, cp.media, cp.name); } return; }
+    if (act === 'calldecline') { if (CALL.pending) { try { sigEmit(callTopic(CALL.pending.convId), { t: 'end', conv: CALL.pending.convId, from: S.me.id }); } catch (e) {} CALL.pending = null; } var dl2 = document.getElementById('callLayer'); if (dl2) dl2.innerHTML = ''; return; }
     if (act === 'railtoggle') { document.body.classList.toggle('rail-open'); return; }
     if (act === 'searchfocus') { document.body.classList.add('search-open'); var si = document.getElementById('search'); if (si) si.focus(); return; }
     if (act === 'newpost') { if (!S.composer) { S.composer = true; render(); } var ct0 = document.getElementById('composerText'); if (ct0) { ct0.focus(); ct0.scrollIntoView({ block: 'center' }); } return; }
