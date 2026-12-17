@@ -1068,6 +1068,15 @@ if ('serviceWorker' in navigator) {
 })();
 
 /* ---------------- boot ---------------- */
+(function resetRouteOnOpen() {
+  try {
+    var h = location.hash || '';
+    if (!h) return;
+    if (/access_token=|error_description=/.test(h)) return;
+    history.replaceState(null, '', location.pathname + location.search);
+  } catch (e) { }
+})();
+
 (async function boot() {
   render();
   try { await loadCourses(); } catch (e) { console.warn('courses', e); }
