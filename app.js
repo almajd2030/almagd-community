@@ -1,7 +1,7 @@
 "use strict";
 
 /* ==========================================================================
-   مجتمع المجد — client
+   MJD BOOK — client
    Filled in after the Supabase project exists. Empty = demo mode (offline,
    everything stays on the device).
    ========================================================================== */
@@ -66,7 +66,7 @@ const DEMO = {
   ],
   posts: [
     { id: 'p1', author: 'أ. محمود سليم', author_role: 'الإدارة', admin: true, pinned: true, when: 'من 4 أيام', demo: true,
-      body: 'أهلاً بيكم في مجتمع المجد. من هنا هتلاقوا كل الإعلانات والمواعيد وأي حاجة عن الكورسات، وتقدروا تتكلموا مع بعض في جروبات الكورسات.',
+      body: 'أهلاً بيكم في MJD BOOK. من هنا هتلاقوا كل الإعلانات والمواعيد وأي حاجة عن الكورسات، وتقدروا تتكلموا مع بعض في جروبات الكورسات.',
       likes: 41, liked: false, comments: [{ id: 'c1', author: 'سارة م.', body: 'تسلم يا أستاذ، فكرة حلوة والله.' }] },
     { id: 'p2', author: 'أ. محمود سليم', author_role: 'الإدارة', admin: true, when: 'امبارح 8:40 م', demo: true,
       body: 'امتحان الكورس التاني يوم السبت 19 ديسمبر، الساعة 10 الصبح، في قاعة المحاضرات الكبيرة. اللي عنده ظرف ومش هيعرف يحضر يكلمني قبل الخميس.',
@@ -642,20 +642,20 @@ function authHTML() {
   var signup = S.authMode === 'signup';
   var err = S.authError ? '<p class="note" style="background:#ffebe8;color:#e41e3f">' + esc(S.authError) + '</p>' : '';
   if (S.authMode === 'forgot') {
-    return '<div class="auth"><div class="auth-hero"><h1 class="auth-logo">مجتمع المجد</h1>' +
+    return '<div class="auth"><div class="auth-hero"><h1 class="auth-logo">MJD BOOK</h1>' +
       '<p class="auth-tag">تغيير الباسورد</p></div>' +
       '<div class="auth-card"><label class="field"><span>الإيميل</span><input class="input" id="rEmail" type="email" placeholder="الإيميل اللي سجلت بيه"></label>' + err +
       '<button class="btn fb-primary" data-act="sendreset">ابعت لينك التغيير</button>' +
       '<div class="fb-divider"></div><button class="btn quiet" data-act="authback">رجوع للدخول</button></div></div>';
   }
   if (S.authMode === 'reset') {
-    return '<div class="auth"><div class="auth-hero"><h1 class="auth-logo">مجتمع المجد</h1>' +
+    return '<div class="auth"><div class="auth-hero"><h1 class="auth-logo">MJD BOOK</h1>' +
       '<p class="auth-tag">اكتب باسوردك الجديد</p></div>' +
       '<div class="auth-card"><label class="field"><span>الباسورد الجديد</span><input class="input" id="rPass" type="password" placeholder="الباسورد الجديد"></label>' + err +
       '<button class="btn fb-primary" data-act="savereset">احفظ الباسورد</button></div></div>';
   }
   return '<div class="auth">' +
-    '<div class="auth-hero"><h1 class="auth-logo">مجتمع المجد</h1>' +
+    '<div class="auth-hero"><h1 class="auth-logo">MJD BOOK</h1>' +
       '<p class="auth-tag">مجتمع طلبة مركز المجد للتدريب</p></div>' +
     '<div class="auth-card">' +
       (signup ? '<label class="field"><span>الاسم</span><input class="input" id="aName" autocomplete="name" placeholder="اسمك زي ما هو في المركز"></label>' : '') +
@@ -667,7 +667,7 @@ function authHTML() {
       '<div class="fb-divider"></div>' +
       '<button class="btn fb-create" data-act="authmode">' + (signup ? 'عندك حساب؟ تسجيل الدخول' : 'إنشاء حساب جديد') + '</button>' +
     '</div>' +
-    '<p class="fb-foot">مجتمع المجد — للطلبة المسجلين في كورسات المركز</p>' +
+    '<p class="fb-foot">MJD BOOK — للطلبة المسجلين في كورسات المركز</p>' +
     '</div>';
 }
 
