@@ -799,6 +799,11 @@ document.addEventListener('click', async function (e) {
   if (!el) return;
   var act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
   try {
+    if (act === 'refresh') {
+      if (window.__refreshNow) window.__refreshNow();
+      else { await quietRefresh(); render(); }
+      return;
+    }
     if (act === 'authmode') { S.authMode = S.authMode === 'signup' ? 'signin' : 'signup'; S.authError = ''; render(); return; }
     if (act === 'auth') {
       var email = document.getElementById('aEmail').value.trim();
@@ -1181,7 +1186,7 @@ function setupPullToRefresh() {
     document.body.appendChild(ind);
   }
   var tx = ind.querySelector('.ptr-tx');
-  var startY = null, pull = 0, busy = false, active = false;
+  var startY = null, startX = 0, pull = 0, busy = false, active = false;
 
   function paint(p) {
     pull = p;
@@ -1198,6 +1203,18 @@ function setupPullToRefresh() {
     setTimeout(function () { if (!busy) paint(0); }, 900);
   }
 
+  window.__refreshNow = function () {
+    if (busy) return;
+    if (ptrBlocked()) { ind.classList.remove('busy'); tx.textContent = 'خلّص اللي بتكتبه الأول'; ind.style.transform = 'translate(-50%, 0px)'; ind.style.opacity = '1'; setTimeout(function () { paint(0); }, 1400); return; }
+    busy = true;
+    ind.classList.add('busy');
+    tx.textContent = 'بيحدّث…';
+    ind.style.transform = 'translate(-50%, 0px)';
+    ind.style.opacity = '1';
+    var pr = Promise.resolve(quietRefresh());
+    pr.then(function () { finish('اتحدّث'); }, function () { finish('مش قادر يحدّث'); });
+  };
+
   function release() {
     if (pull < THRESH) { paint(0); return; }
     if (ptrBlocked()) { paint(THRESH); finish('خلّص اللي بتكتبه الأول'); return; }
@@ -1211,17 +1228,20 @@ function setupPullToRefresh() {
 
   main.addEventListener('touchstart', function (e) {
     if (busy) { active = false; return; }
-    if (main.scrollTop > 0 || e.touches.length !== 1) { active = false; return; }
-    active = true; startY = e.touches[0].clientY;
+    if (e.touches.length !== 1 || main.scrollTop > 0) { active = false; return; }
+    var t = e.target;
+    if (t && t.closest && t.closest('input, textarea, select, button, a, label')) { active = false; return; }
+    active = true; startY = e.touches[0].clientY; startX = e.touches[0].clientX;
   }, { passive: true });
 
   main.addEventListener('touchmove', function (e) {
     if (!active || startY === null) return;
     if (main.scrollTop > 0) { active = false; paint(0); return; }
     var dy = e.touches[0].clientY - startY;
-    if (dy <= 0) { paint(0); return; }
+    var dx = Math.abs(e.touches[0].clientX - startX);
+    if (dy <= 0 || dx > dy) { active = false; paint(0); return; }
     paint(Math.min(MAXP, dy * DAMP));
-    if (pull > 8 && e.cancelable) e.preventDefault();
+    if (pull > 26 && e.cancelable) e.preventDefault();
   }, { passive: false });
 
   main.addEventListener('touchend', function () {
