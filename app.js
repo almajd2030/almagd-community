@@ -296,10 +296,20 @@ async function loadThread(id) {
   t.members = (members || []).map(function (m) {
     return { id: m.user_id, name: (m.profiles && m.profiles.full_name) || '', role: (m.profiles && m.profiles.role) || '', lastRead: m.last_read_at };
   });
+  var signedMap = {};
+  var photoPaths = (msgs || []).filter(function (m) { return m.photo_path; }).map(function (m) { return m.photo_path; });
+  for (var pi = 0; pi < photoPaths.length && pi < 40; pi++) {
+    var pp = photoPaths[pi];
+    if (signedMap[pp]) continue;
+    try {
+      var sg = await sb('/storage/v1/object/sign/chat/' + pp, { method: 'POST', body: { expiresIn: 3600 } });
+      if (sg && sg.signedURL) signedMap[pp] = SUPA.url + '/storage/v1' + sg.signedURL;
+    } catch (e) { signedMap[pp] = null; }
+  }
   t.messages = (msgs || []).map(function (m) {
     return {
       id: m.id, from: m.sender_id === uid ? 'me' : 'them', sender_id: m.sender_id, body: m.body,
-      photo: m.photo_path ? (SUPA.url + '/storage/v1/object/public/photos/' + m.photo_path) : null,
+      photo: m.photo_path ? (signedMap[m.photo_path] || null) : null,
       created_at: m.created_at, when: relTime(m.created_at)
     };
   });
@@ -700,9 +710,9 @@ function startChatPoll(id) {
   }, 5000);
 }
 
-async function uploadMedia(file, bucket) {
+async function uploadMedia(file, bucket, convId) {
   var ext = (file.name && file.name.split('.').pop() || (bucket === 'videos' ? 'mp4' : 'jpg')).toLowerCase();
-  var path = S.me.id + '/' + Date.now() + '.' + ext;
+  var path = (convId ? (convId + '/' + S.me.id) : S.me.id) + '/' + Date.now() + '.' + ext;
   try {
     var up = await fetch(SUPA.url + '/storage/v1/object/' + bucket + '/' + path, {
       method: 'POST',
@@ -930,7 +940,7 @@ document.addEventListener('click', async function (e) {
       var chatFile = photoInput && photoInput.files && photoInput.files[0];
       if (chatFile) {
         if (chatFile.size > 8 * 1024 * 1024) { S.hint = 'الصورة أكبر من ٨ ميجا.'; render(); return; }
-        var cpath = await uploadMedia(chatFile, 'photos');
+        var cpath = await uploadMedia(chatFile, 'chat', id);
         if (!cpath) { S.hint = 'الصورة مرفعتش.'; render(); return; }
         await sb('/rest/v1/messages', { method: 'POST', body: { conversation_id: id, sender_id: S.me.id, body: ' ', photo_path: cpath } });
         await loadThread(id); render(); return;
