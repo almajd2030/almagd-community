@@ -388,7 +388,7 @@ function postHTML(p) {
     '<button class="act' + (p.liked ? ' on' : '') + '" data-act="like" data-id="' + p.id + '" aria-pressed="' + (p.liked ? 'true' : 'false') + '">' + ic('heart', 19) + ' عجبني</button>' +
     '<button class="act" data-act="ctoggle" data-id="' + p.id + '">' + ic('comment', 19) + ' تعليق</button>' +
     '<button class="act" data-act="share" data-id="' + p.id + '">' + ic('share', 19) + ' مشاركة</button></div>';
-  if (S.shared[p.id]) h += '<p class="note">المشاركة محتاجة سيرفر، فهي شكلية في النسخة دي.</p>';
+  if (S.shared[p.id]) h += '<p class="note">اتنسخ لينك التطبيق. الصقه في أي مكان عشان تبعته.</p>';
   if (open) {
     h += '<div class="comments">';
     p.comments.forEach(function (c) {
@@ -897,7 +897,13 @@ document.addEventListener('click', async function (e) {
 
     if (act === 'menu') { S.menu[id] = !S.menu[id]; render(); return; }
     if (act === 'copy') { var pp = S.feed.filter(function (x) { return x.id === id; })[0]; if (pp && navigator.clipboard) navigator.clipboard.writeText(pp.body).catch(function () {}); S.menu[id] = false; render(); return; }
-    if (act === 'share') { S.shared[id] = !S.shared[id]; render(); return; }
+    if (act === 'share') {
+      var sp = S.feed.filter(function (x) { return x.id === id; })[0];
+      var base = location.origin + location.pathname.replace(/[^\/]*$/, '');
+      var payload = (sp && sp.body ? sp.body + '\n\n' : '') + base;
+      try { if (navigator.clipboard) navigator.clipboard.writeText(payload); } catch (e) {}
+      S.shared[id] = true; S.hint = 'اتنسخ لينك التطبيق، ابعته لأي حد.'; render(); return;
+    }
 
     if (act === 'composer') { S.composer = true; S.hint = ''; render(); var t2 = document.getElementById('composerText'); if (t2) t2.focus(); return; }
 
