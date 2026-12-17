@@ -27,6 +27,7 @@ body{background:var(--ground);color:var(--ink);font-family:-apple-system,"SF Ara
 button{font:inherit;color:inherit}
 a{color:inherit;text-decoration:none}
 .app{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100vh;height:100dvh;max-width:1120px;margin:0 auto;background:var(--ground)}
+.app > .top{grid-row:1}.app > .demo-strip{grid-row:2}.app > .body-area{grid-row:3}.app > .tabs{grid-row:4}
 .icon{display:block;flex:none}
 
 /* top bar */
@@ -358,7 +359,7 @@ body.auth-mode .demo-strip{display:none}
   <button class="close" id="installClose" type="button" aria-label="إغلاق">×</button>
 </div>
 
-<script src="app.js?v=20261217n"></script>
+<script src="app.js?v=20261217o"></script>
 <script>try{if(typeof SUPA==="undefined"||!SUPA.url){document.querySelector(".demo-strip").style.display="block"}}catch(e){document.querySelector(".demo-strip").style.display="block"}</script>
 <script id="mainFallback">setTimeout(function(){try{if(!document.getElementById("main").innerHTML){render();}}catch(e){}},700);</script>
 </body>
