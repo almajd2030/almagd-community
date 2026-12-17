@@ -55,6 +55,8 @@ function avatar(i, o) {
   return '<a class="' + c + '" href="' + href + '" aria-label="' + esc(o.label || 'الملف الشخصي') + '">' + inner + '</a>';
 }
 
+function photoUrl(p) { return p ? (SUPA.url + '/storage/v1/object/public/photos/' + p) : null; }
+
 /* ---------------- demo content (used only when SUPA is empty) ---------------- */
 const DEMO = {
   me: { id: 'me', full_name: 'أ. محمود سليم', role: 'الإدارة', initials: 'أ.م', course_id: null },
@@ -211,7 +213,7 @@ async function loadFeed() {
     });
     return;
   }
-  var rows = await sb('/rest/v1/posts?select=id,body,photo_path,video_path,pinned,course_id,created_at,author:profiles!posts_author_id_fkey(id,full_name,role),likes(user_id),comments(id,body,created_at,author_id,author:profiles!comments_author_id_fkey(full_name,role))&order=pinned.desc,created_at.desc&limit=60');
+  var rows = await sb('/rest/v1/posts?select=id,body,photo_path,video_path,pinned,course_id,created_at,author:profiles!posts_author_id_fkey(id,full_name,role,avatar_path),likes(user_id),comments(id,body,created_at,author_id,author:profiles!comments_author_id_fkey(full_name,role,avatar_path))&order=pinned.desc,created_at.desc&limit=60');
   var uid = S.session.user.id;
   var likerIds = [];
   (rows || []).forEach(function (r) { (r.likes || []).forEach(function (l) { if (likerIds.indexOf(l.user_id) < 0) likerIds.push(l.user_id); }); });
@@ -235,6 +237,7 @@ async function loadFeed() {
       photo: r.photo_path ? (SUPA.url + '/storage/v1/object/public/photos/' + r.photo_path) : null,
       video: r.video_path ? (SUPA.url + '/storage/v1/object/public/videos/' + r.video_path) : null,
       author_id: r.author && r.author.id,
+      author_avatar: photoUrl(r.author && r.author.avatar_path),
       mine: !!(r.author && r.author.id === uid),
       likes: (r.likes || []).length,
       liked: (r.likes || []).some(function (l) { return l.user_id === uid; }),
@@ -243,7 +246,7 @@ async function loadFeed() {
         return { id: l.user_id, name: info.name || 'عضو', admin: info.role === 'الإدارة' };
       }),
       comments: (r.comments || []).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; }).map(function (c) {
-        return { id: c.id, author: (c.author && c.author.full_name) || 'عضو', author_id: c.author_id, body: c.body, admin: !!(c.author && c.author.role === 'الإدارة'), mine: !!(c.author_id === uid) };
+        return { id: c.id, author: (c.author && c.author.full_name) || 'عضو', author_id: c.author_id, author_avatar: photoUrl(c.author && c.author.avatar_path), body: c.body, admin: !!(c.author && c.author.role === 'الإدارة'), mine: !!(c.author_id === uid) };
       })
     };
   });
@@ -332,7 +335,7 @@ async function loadThread(id) {
 
 async function loadPeople() {
   if (!LIVE) { S.people = []; return; }
-  var rows = await sb('/rest/v1/profiles?select=id,full_name,role&order=full_name.asc&limit=300');
+  var rows = await sb('/rest/v1/profiles?select=id,full_name,role,avatar_path&order=full_name.asc&limit=300');
   S.people = (rows || []).filter(function (p) { return !S.me || p.id !== S.me.id; });
 }
 
@@ -347,10 +350,10 @@ async function loadMember(id) {
 async function loadNotifs() {
   if (!LIVE) { S.notifs = DEMO.notifs; return; }
   var uid = S.session.user.id;
-  var rows = await sb('/rest/v1/notifications?select=id,kind,body,read,created_at,actor:profiles(id,full_name)&user_id=eq.' + uid + '&order=created_at.desc&limit=40');
+  var rows = await sb('/rest/v1/notifications?select=id,kind,body,read,created_at,actor:profiles(id,full_name,avatar_path)&user_id=eq.' + uid + '&order=created_at.desc&limit=40');
   S.notifs = (rows || []).map(function (n) {
     var txt = n.kind === 'like' ? 'عمل لايك على منشورك' : n.kind === 'comment' ? ('ردّ: ' + (n.body || '')) : n.kind === 'message' ? 'بعتتلك رسالة' : (n.body || 'إشعار');
-    return { id: n.id, actor: (n.actor && n.actor.full_name) || 'حد', actor_id: (n.actor && n.actor.id) || null, body: txt, when: relTime(n.created_at), unread: !n.read };
+    return { id: n.id, actor: (n.actor && n.actor.full_name) || 'حد', actor_id: (n.actor && n.actor.id) || null, actor_avatar: photoUrl(n.actor && n.actor.avatar_path), body: txt, when: relTime(n.created_at), unread: !n.read };
   });
 }
 
@@ -374,7 +377,7 @@ function postHTML(p) {
   var open = S.openComments[p.id];
   var h = '<article class="post">';
   if (p.pinned) h += '<p class="pinned">' + ic('pin', 14) + ' منشور مثبت</p>';
-  h += '<header class="post-head">' + avatar(initialsOf(p.author), { admin: p.admin, uid: p.author_id, label: p.author }) +
+  h += '<header class="post-head">' + avatar(initialsOf(p.author), { admin: p.admin, uid: p.author_id, label: p.author, img: p.author_avatar || null }) +
     '<div class="who"><strong>' + esc(p.author) + '</strong><span class="meta">' + esc(p.author_role) + ' · ' + esc(p.when) + ' ' + ic('globe', 11) + '</span></div>' +
     (p.demo ? '<span class="tag">مثال</span>' : '') +
     '<button class="more" data-act="menu" data-id="' + p.id + '" aria-label="خيارات المنشور">···</button></header>';
@@ -414,7 +417,7 @@ function postHTML(p) {
   if (open) {
     h += '<div class="comments">';
     p.comments.forEach(function (c) {
-      h += '<div class="comment">' + avatar(initialsOf(c.author), { admin: c.admin, small: true, uid: c.author_id, label: c.author }) + '<div><strong>' + esc(c.author) + '</strong><p>' + esc(c.body) + '</p></div>' +
+      h += '<div class="comment">' + avatar(initialsOf(c.author), { admin: c.admin, small: true, uid: c.author_id, label: c.author, img: c.author_avatar || null }) + '<div><strong>' + esc(c.author) + '</strong><p>' + esc(c.body) + '</p></div>' +
         (c.mine ? (S.pendingDel === c.id
           ? '<button class="more" data-act="delcomment" data-id="' + c.id + '" aria-label="متأكد؟ دوس تاني">متأكد؟</button>'
           : '<button class="more" data-act="delcomment" data-id="' + c.id + '" aria-label="امسح التعليق">' + ic('trash', 15) + '</button>') : '') + '</div>';
@@ -506,7 +509,7 @@ function notificationsHTML() {
   var unread = S.notifs.filter(function (n) { return n.unread; });
   var rest = S.notifs.filter(function (n) { return !n.unread; });
   function row(n) {
-    return '<div class="card notif' + (n.unread ? ' new' : '') + '">' + avatar(initialsOf(n.actor), { uid: n.actor_id, label: n.actor }) +
+    return '<div class="card notif' + (n.unread ? ' new' : '') + '">' + avatar(initialsOf(n.actor), { uid: n.actor_id, label: n.actor, img: n.actor_avatar || null }) +
       '<div class="who"><strong>' + esc(n.actor) + '</strong><span class="meta">' + esc(n.body) + ' · ' + esc(n.when) + '</span></div>' +
       (n.unread ? '<span class="dot" aria-label="جديد"></span>' : '') + '</div>';
   }
@@ -537,7 +540,7 @@ function chatsHTML() {
 
 function groupHTML() {
   var people = (S.people || []).map(function (p) {
-    return '<label class="pick-row"><input type="checkbox" class="gperson" value="' + p.id + '"><span class="avatar small" aria-hidden="true">' + esc(initialsOf(p.full_name)) + '</span><span class="who"><strong>' + esc(p.full_name) + '</strong><span class="meta">' + esc(p.role) + '</span></span></label>';
+    return '<label class="pick-row"><input type="checkbox" class="gperson" value="' + p.id + '"><span class="avatar small" aria-hidden="true">' + (p.avatar_path ? '<img src="' + photoUrl(p.avatar_path) + '" alt="">' : esc(initialsOf(p.full_name))) + '</span><span class="who"><strong>' + esc(p.full_name) + '</strong><span class="meta">' + esc(p.role) + '</span></span></label>';
   }).join('');
   return '<a class="back" href="#/chat">' + ic('back', 18) + ' الشات</a>' +
     '<section class="card"><h2 class="screen-title">جروب جديد</h2>' +
