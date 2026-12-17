@@ -113,7 +113,7 @@ const S = {
   me: null,
   feed: [], courses: [], threads: [], notifs: [], stories: [],
   view: '/', chatId: null, member: null, editProfile: false, people: [], loading: false, error: '',
-  openComments: {}, menu: {}, shared: {}, hint: '', composer: false, search: '', editing: {}, pendingDel: null,
+  openComments: {}, menu: {}, shared: {}, hint: '', composer: false, search: '', editing: {}, pendingDel: null, openLikes: {},
   authMode: 'signin', authError: '', busy: false, composeCourse: null, composeAnnounce: false, seen: load('seen', {}),
   demo: {
     likes: load('likes', []), comments: load('comments', {}), posts: load('posts', []),
@@ -213,6 +213,15 @@ async function loadFeed() {
   }
   var rows = await sb('/rest/v1/posts?select=id,body,photo_path,video_path,pinned,course_id,created_at,author:profiles!posts_author_id_fkey(id,full_name,role),likes(user_id),comments(id,body,created_at,author_id,author:profiles!comments_author_id_fkey(full_name,role))&order=pinned.desc,created_at.desc&limit=60');
   var uid = S.session.user.id;
+  var likerIds = [];
+  (rows || []).forEach(function (r) { (r.likes || []).forEach(function (l) { if (likerIds.indexOf(l.user_id) < 0) likerIds.push(l.user_id); }); });
+  var likerNames = {};
+  if (likerIds.length) {
+    try {
+      var profs = await sb('/rest/v1/profiles?select=id,full_name,role&id=in.(' + likerIds.join(',') + ')');
+      (profs || []).forEach(function (pf) { likerNames[pf.id] = { name: pf.full_name, role: pf.role }; });
+    } catch (e) { }
+  }
   S.feed = (rows || []).map(function (r) {
     return {
       id: r.id,
@@ -229,6 +238,10 @@ async function loadFeed() {
       mine: !!(r.author && r.author.id === uid),
       likes: (r.likes || []).length,
       liked: (r.likes || []).some(function (l) { return l.user_id === uid; }),
+      likers: (r.likes || []).map(function (l) {
+        var info = likerNames[l.user_id] || {};
+        return { id: l.user_id, name: info.name || 'عضو', admin: info.role === 'الإدارة' };
+      }),
       comments: (r.comments || []).sort(function (a, b) { return a.created_at < b.created_at ? -1 : 1; }).map(function (c) {
         return { id: c.id, author: (c.author && c.author.full_name) || 'عضو', author_id: c.author_id, body: c.body, admin: !!(c.author && c.author.role === 'الإدارة'), mine: !!(c.author_id === uid) };
       })
@@ -384,6 +397,15 @@ function postHTML(p) {
   if (p.photo) h += '<img class="photo" src="' + (p.photo === true ? PHOTO : p.photo) + '" alt="صورة المنشور" loading="lazy">';
   if (p.video) h += '<video class="photo" src="' + p.video + '" controls playsinline preload="metadata"></video>';
   h += '<p class="counts">' + p.likes + ' لايك · ' + p.comments.length + ' تعليق</p>';
+  var lk = p.likers || [];
+  if (lk.length) {
+    var showAll = !!(S.openLikes && S.openLikes[p.id]);
+    var shownLk = showAll ? lk : lk.slice(0, 3);
+    var extraLk = lk.length - shownLk.length;
+    h += '<button class="likers" data-act="likers" data-id="' + p.id + '">' + ic('heart', 13) + ' ' +
+      shownLk.map(function (l) { return esc(l.name); }).join('، ') +
+      (extraLk > 0 ? ' و' + extraLk + ' تانيين' : '') + '</button>';
+  }
   h += '<div class="actions">' +
     '<button class="act' + (p.liked ? ' on' : '') + '" data-act="like" data-id="' + p.id + '" aria-pressed="' + (p.liked ? 'true' : 'false') + '">' + ic('heart', 19) + ' عجبني</button>' +
     '<button class="act" data-act="ctoggle" data-id="' + p.id + '">' + ic('comment', 19) + ' تعليق</button>' +
@@ -866,6 +888,8 @@ document.addEventListener('click', async function (e) {
       await loadFeed(); render(); return;
     }
 
+    if (act === 'likers') { S.openLikes = S.openLikes || {}; S.openLikes[id] = !S.openLikes[id]; render(); return; }
+
     if (act === 'like') {
       var p = S.feed.filter(function (x) { return x.id === id; })[0];
       if (!p) return;
@@ -1073,6 +1097,43 @@ if ('serviceWorker' in navigator) {
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
 })();
 
+/* ---------------- live refresh ---------------- */
+function feedSig() {
+  return JSON.stringify({
+    f: (S.feed || []).map(function (p) { return [p.id, p.likes, p.comments.length, (p.likers || []).length, p.body, p.pinned]; }),
+    n: (S.notifs || []).map(function (n) { return [n.id, n.unread]; })
+  });
+}
+
+async function quietRefresh() {
+  if (!LIVE || !S.session || document.hidden) return;
+  if (S.composer) return;
+  if (S.editing && Object.keys(S.editing).some(function (k) { return S.editing[k]; })) return;
+  var ae = document.activeElement;
+  if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
+  var main = document.querySelector('.main');
+  var keepScroll = main ? main.scrollTop : 0;
+  var before = feedSig();
+  try {
+    await loadFeed();
+    await loadNotifs();
+  } catch (e) { return; }
+  if (feedSig() !== before) {
+    render();
+    var m2 = document.querySelector('.main');
+    if (m2) m2.scrollTop = keepScroll;
+  }
+}
+
+function startLiveRefresh() {
+  if (!LIVE) return;
+  setInterval(quietRefresh, 20000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) quietRefresh();
+  });
+  window.addEventListener('focus', function () { quietRefresh(); });
+}
+
 /* ---------------- boot ---------------- */
 (function resetRouteOnOpen() {
   try {
@@ -1092,4 +1153,5 @@ if ('serviceWorker' in navigator) {
   } catch (e) { console.warn('refresh', e); }
   render();
   try { await routeChanged(); } catch (e) { console.warn('route', e); }
+  startLiveRefresh();
 })();
