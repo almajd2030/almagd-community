@@ -293,6 +293,8 @@ a.avatar{text-decoration:none}
 .msg-who{display:block;font-size:11px;font-weight:700;color:var(--accent);margin-bottom:2px}
 .read-mark{display:block;margin-top:3px;font-size:10.5px;color:rgba(0,0,0,.45);text-align:end}
 .msg.mine .read-mark{color:rgba(255,255,255,.85)}
+.likers{display:inline-flex;align-items:center;gap:5px;background:none;border:0;padding:0;margin:0 0 6px;color:var(--ink2);font-size:12.5px;cursor:pointer;text-align:right}
+.likers svg{color:var(--terra,#f3425f)}
 .unread-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block;margin-bottom:4px}
 .avatar.group{background:var(--accent-soft);color:var(--accent)}
 .pick-list{display:flex;flex-direction:column;gap:2px;max-height:320px;overflow:auto;margin-top:6px}
@@ -359,7 +361,7 @@ body.auth-mode .demo-strip{display:none}
   <button class="close" id="installClose" type="button" aria-label="إغلاق">×</button>
 </div>
 
-<script src="app.js?v=20261217p"></script>
+<script src="app.js?v=20261217q"></script>
 <script>try{if(typeof SUPA==="undefined"||!SUPA.url){document.querySelector(".demo-strip").style.display="block"}}catch(e){document.querySelector(".demo-strip").style.display="block"}</script>
 <script id="mainFallback">setTimeout(function(){try{if(!document.getElementById("main").innerHTML){render();}}catch(e){}},700);</script>
 </body>
