@@ -168,8 +168,9 @@ async function signIn(email, password) {
     method: 'POST', headers: { apikey: SUPA.key, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: email, password: password })
   });
-  var d = await r.json();
-  if (!r.ok) throw new Error(d.error_description || d.msg || d.message || 'مش قادر أدخل');
+  var d = {};
+  try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(d.error_description || d.msg || d.message || d.error || ('HTTP ' + r.status));
   S.session = { access_token: d.access_token, refresh_token: d.refresh_token, user: d.user };
   save('session', S.session);
 }
@@ -670,6 +671,7 @@ function authHTML() {
       '<label class="field"><span>الإيميل</span><input class="input" id="aEmail" type="email" autocomplete="email" placeholder="الإيميل"></label>' +
       '<label class="field"><span>الباسورد</span><input class="input" id="aPass" type="password" autocomplete="current-password" placeholder="الباسورد"></label>' +
       (S.authError ? '<p class="note" style="background:#ffebe8;color:#e41e3f">' + esc(S.authError) + '</p>' : '') +
+      (!S.authError && S.hint ? '<p class="note">' + esc(S.hint) + '</p>' : '') +
       '<button class="btn fb-primary" data-act="auth">' + (signup ? 'إنشاء حساب' : 'تسجيل الدخول') + '</button>' +
       '<button class="fb-forgot" data-act="forgot" style="background:none;border:0;width:100%">نسيت الباسورد؟</button>' +
       '<div class="fb-divider"></div>' +
@@ -803,17 +805,27 @@ document.addEventListener('click', async function (e) {
       var pass = document.getElementById('aPass').value;
       if (!email || !pass) { S.authError = 'اكتب الإيميل والباسورد.'; render(); return; }
       el.disabled = true;
-      if (S.authMode === 'signup') {
-        var name = document.getElementById('aName').value.trim();
-        if (!name) { S.authError = 'اكتب اسمك.'; render(); return; }
-        var r2 = await signUp(email, pass, name, null);
-        if (r2 === 'confirm') { S.authError = 'بعتنالك إيميل تأكيد. افتحه وبعدها ادخل.'; S.authMode = 'signin'; render(); return; }
-      } else {
-        await signIn(email, pass);
-      }
       S.authError = '';
-      await refreshAll();
-      await routeChanged();
+      try {
+        if (S.authMode === 'signup') {
+          var name = document.getElementById('aName').value.trim();
+          if (!name) { S.authError = 'اكتب اسمك.'; el.disabled = false; render(); return; }
+          var r2 = await signUp(email, pass, name, null);
+          if (r2 === 'confirm') { S.authError = 'بعتنالك إيميل تأكيد. افتحه وبعدها ادخل.'; S.authMode = 'signin'; render(); return; }
+        } else {
+          await signIn(email, pass);
+        }
+        await refreshAll();
+        await routeChanged();
+      } catch (err) {
+        var amsg = (err && err.message) ? String(err.message) : '';
+        if (/invalid login credentials|invalid_grant|email not confirmed|invalid email or password/i.test(amsg)) amsg = 'الإيميل أو الباسورد غلط. اتأكد منهم وجرب تاني.';
+        else if (/failed to fetch|networkerror|load failed|network request failed|timeout/i.test(amsg)) amsg = 'مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.';
+        else if (!amsg) amsg = 'مش قادر أدخل دلوقتي. جرب تاني.';
+        S.authError = amsg;
+        try { el.disabled = false; } catch (e) {}
+        render();
+      }
       return;
     }
     if (act === 'signout') { await signOut(); return; }
