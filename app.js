@@ -1773,8 +1773,9 @@ function setupPullToRefresh() {
   try {
     var h = location.hash || '';
     if (!h) return;
-    if (/access_token=|error_description=/.test(h)) return;
-    history.replaceState(null, '', location.pathname + location.search);
+    if (/access_token=|error_description=|refresh_token=/.test(h)) {
+      history.replaceState(null, '', location.pathname + location.search);
+    }
   } catch (e) { }
 })();
 
