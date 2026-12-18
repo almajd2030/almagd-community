@@ -124,7 +124,7 @@ const S = {
   feed: [], courses: [], threads: [], notifs: [], stories: [],
   view: '/', chatId: null, member: null, editProfile: false, people: [], loading: false, error: '',
   openComments: {}, menu: {}, shared: {}, hint: '', composer: false, search: '', editing: {}, pendingDel: null, openLikes: {},
-  authMode: 'signin', authError: '', busy: false, composeCourse: null, composeAnnounce: false, seen: load('seen', {}),
+  authMode: 'signin', authError: '', authNotice: '', busy: false, composeCourse: null, composeAnnounce: false, seen: load('seen', {}),
   demo: {
     likes: load('likes', []), comments: load('comments', {}), posts: load('posts', []),
     joined: load('joined', []), sent: load('sent', {})
@@ -147,9 +147,19 @@ async function sb(path, opt) {
       var ok = await refreshSession();
       if (ok) { opt.retried = true; return sb(path, opt); }
     }
+    if (res.status === 401 && S.session && !opt.noexpire) { expireSession(); }
     throw new Error((data && (data.message || data.error_description || data.error)) || ('HTTP ' + res.status));
   }
   return data;
+}
+
+function expireSession(msg) {
+  S.session = null; S.me = null; save('session', null);
+  S.feed = []; S.courses = []; S.notifs = []; S.threads = []; S.people = [];
+  S.error = ''; S.hint = ''; S.authMode = 'signin'; S.authError = '';
+  S.authNotice = msg || 'انتهت الجلسة. سجّل الدخول تاني عشان تكمل.';
+  try { document.body.classList.remove('rail-open'); } catch (e) {}
+  render();
 }
 
 async function refreshSession() {
@@ -176,6 +186,7 @@ async function signIn(email, password) {
   if (!r.ok) throw new Error(d.error_description || d.msg || d.message || d.error || ('HTTP ' + r.status));
   S.session = { access_token: d.access_token, refresh_token: d.refresh_token, user: d.user };
   save('session', S.session);
+  S.authNotice = ''; S.authError = '';
 }
 
 async function signUp(email, password, fullName, courseId) {
@@ -204,7 +215,8 @@ async function loadMe() {
   if (!LIVE) { S.me = DEMO.me; return; }
   if (!S.session) { S.me = null; return; }
   var rows = await sb('/rest/v1/profiles?select=id,full_name,role,course_id,avatar_path,bio,phone&id=eq.' + S.session.user.id);
-  S.me = rows && rows[0] ? rows[0] : { id: S.session.user.id, full_name: S.session.user.email, role: 'طالب' };
+  if (!rows || !rows.length) { expireSession('الحساب مش موجود في التطبيق. سجّل الدخول تاني أو كلّم الإدارة.'); return; }
+  S.me = rows[0];
   S.me.initials = initialsOf(S.me.full_name);
   S.me.avatar = S.me.avatar_path ? (SUPA.url + '/storage/v1/object/public/photos/' + S.me.avatar_path) : null;
 }
@@ -387,7 +399,7 @@ async function refreshAll() {
     await Promise.all([loadFeed(), loadCourses(), loadNotifs(), loadChats()]);
   } catch (e) {
     console.error(e);
-    S.error = 'في حاجة مش راضية تحمّل. جرّب تعمل ريفريش.';
+    if (S.session) S.error = 'في حاجة مش راضية تحمّل. جرّب تعمل ريفريش.';
   } finally {
     S.loading = false;
     render();
@@ -726,6 +738,7 @@ function currentRoute() { var h = location.hash.replace(/^#/, ''); return h || '
 function authHTML() {
   var signup = S.authMode === 'signup';
   var err = S.authError ? '<p class="note" style="background:#ffebe8;color:#e41e3f">' + esc(S.authError) + '</p>' : '';
+  var notice = S.authNotice ? '<p class="note" style="background:#fff4e5;color:#7a4a00">' + esc(S.authNotice) + '</p>' : '';
   if (S.authMode === 'forgot') {
     return '<div class="auth"><div class="auth-hero"><h1 class="auth-logo">MJD BOOK</h1>' +
       '<p class="auth-tag">تغيير الباسورد</p></div>' +
@@ -742,7 +755,7 @@ function authHTML() {
   return '<div class="auth">' +
     '<div class="auth-hero"><h1 class="auth-logo">MJD BOOK</h1>' +
       '<p class="auth-tag">مجتمع طلبة مركز المجد للتدريب</p></div>' +
-    '<div class="auth-card">' +
+    '<div class="auth-card">' + notice +
       (signup ? '<label class="field"><span>الاسم</span><input class="input" id="aName" autocomplete="name" placeholder="اسمك زي ما هو في المركز"></label>' : '') +
       '<label class="field"><span>الإيميل</span><input class="input" id="aEmail" type="email" autocomplete="email" placeholder="الإيميل"></label>' +
       '<label class="field"><span>الباسورد</span><input class="input" id="aPass" type="password" autocomplete="current-password" placeholder="الباسورد"></label>' +
