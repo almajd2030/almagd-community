@@ -123,7 +123,7 @@ const S = {
   me: null,
   feed: [], courses: [], threads: [], notifs: [], stories: [],
   view: '/', chatId: null, member: null, editProfile: false, people: [], loading: false, error: '',
-  openComments: {}, menu: {}, shared: {}, hint: '', composer: false, search: '', editing: {}, pendingDel: null, openLikes: {},
+  openComments: {}, menu: {}, shared: {}, hint: '', composer: false, materials: {}, courseForm: null, search: '', editing: {}, pendingDel: null, openLikes: {},
   authMode: 'signin', authError: '', authNotice: '', busy: false, composeCourse: null, composeAnnounce: false, seen: load('seen', {}),
   demo: {
     likes: load('likes', []), comments: load('comments', {}), posts: load('posts', []),
@@ -275,9 +275,9 @@ async function loadFeed() {
 
 async function loadCourses() {
   if (!LIVE) { S.courses = DEMO.courses; return; }
-  var rows = await sb('/rest/v1/courses?select=id,number,name,description,points,profiles(count)&order=number.asc');
+  var rows = await sb('/rest/v1/courses?select=id,number,name,description,points,section,sort_order,is_published,cover_path,group_id,profiles(count)&order=number.asc');
   S.courses = (rows || []).map(function (c) {
-    return { id: c.id, number: c.number, name: c.name, description: c.description || '', points: c.points || [], members: (c.profiles && c.profiles[0] && c.profiles[0].count) || 0 };
+    return { id: c.id, number: c.number, name: c.name, description: c.description || '', points: c.points || [], section: c.section || '', sort_order: c.sort_order, published: c.is_published !== false, cover_path: c.cover_path, group_id: c.group_id, members: (c.profiles && c.profiles[0] && c.profiles[0].count) || 0 };
   });
 }
 
@@ -517,6 +517,139 @@ function homeHTML() {
   return h + '<p class="end">خلصت آخر المنشورات.</p>';
 }
 
+
+/* ---------------- sections + admin courses ---------------- */
+var SECTIONS = ['تمريض', 'لغات', 'AI', 'فن الريزون'];
+function isAdmin() { return !!(S.me && S.me.role === 'الإدارة'); }
+function secOf(c) { return (c && c.section && SECTIONS.indexOf(c.section) >= 0) ? c.section : 'كورسات تانية'; }
+function fmtSize(b) {
+  if (!b) return '';
+  return b >= 1048576 ? (Math.round(b / 1048576 * 10) / 10) + ' ميجا' : Math.round(b / 1024) + ' كيلو';
+}
+async function loadMaterials(courseId) {
+  if (!LIVE || !courseId) return;
+  try {
+    var rows = await sb('/rest/v1/materials?select=id,title,kind,storage_path,external_url,size_bytes,sort_order&course_id=eq.' + encodeURIComponent(courseId) + '&order=sort_order.asc,created_at.asc');
+    S.materials[courseId] = rows || [];
+  } catch (e) { S.materials[courseId] = []; }
+}
+function docUrl(m) {
+  if (m.storage_path) return SUPA.url + '/storage/v1/object/public/docs/' + m.storage_path;
+  return m.external_url || '';
+}
+function materialsHTML(c) {
+  var rows = S.materials[c.id] || [];
+  var h = '<section class="card"><h3 class="rail-title" style="margin:0 0 8px">ملفات الكورس</h3>';
+  if (rows.length) {
+    h += rows.map(function (m) {
+      return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #eee">' +
+        '<a href="' + esc(docUrl(m)) + '" target="_blank" rel="noopener" style="flex:1;display:flex;align-items:center;gap:8px;text-decoration:none;color:inherit">' +
+        ic('out', 18) + '<span>' + esc(m.title) + '</span>' + (m.size_bytes ? '<em class="meta">' + fmtSize(m.size_bytes) + '</em>' : '') + '</a>' +
+        (isAdmin() ? '<button class="btn quiet" data-act="delmaterial" data-id="' + m.id + '">حذف</button>' : '') + '</div>';
+    }).join('');
+  } else {
+    h += '<p class="meta">لسه مفيش ملفات في الكورس ده.</p>';
+  }
+  if (isAdmin()) {
+    h += '<div class="attach" style="margin-top:8px"><label class="attach-btn">' + ic('plus', 16) + ' ضيف ملف<input type="file" id="docInput" data-id="' + esc(c.id) + '" hidden></label></div>' +
+      '<p class="meta">أي نوع ملف لحد ٢٥ ميجا.</p>';
+  }
+  return h + '</section>';
+}
+function courseAdminHTML(c) {
+  if (!isAdmin()) return '';
+  return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">' +
+    '<button class="btn quiet" data-act="editcourse" data-id="' + esc(c.id) + '">' + ic('edit', 16) + ' تعديل</button>' +
+    '<button class="btn quiet" data-act="hidecourse" data-id="' + esc(c.id) + '">' + (c.published === false ? 'إظهار' : 'إخفاء') + '</button>' +
+    '<button class="btn quiet" data-act="delcourse" data-id="' + esc(c.id) + '">' + ic('trash', 16) + ' حذف</button>' +
+    (c.group_id ? '' : '<button class="btn quiet" data-act="newgroup" data-id="' + esc(c.id) + '">' + ic('chat', 16) + ' جروب للكورس</button>') +
+    '</div>';
+}
+function courseFormHTML() {
+  var f = S.courseForm || {};
+  var editing = !!f.id;
+  var c = editing ? (S.courses.filter(function (x) { return x.id === f.id; })[0] || {}) : {};
+  var opts = SECTIONS.map(function (x) { return '<option value="' + esc(x) + '"' + (c.section === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('');
+  return '<a class="back" href="#/courses" data-act="cancelcourse">' + ic('back', 18) + ' الكورسات</a>' +
+    '<section class="card"><h3 class="rail-title">' + (editing ? 'تعديل الكورس' : 'كورس جديد') + '</h3>' +
+    '<label class="field"><span>اسم الكورس</span><input class="input" id="cName" value="' + esc(c.name || '') + '" placeholder="مثال: أساسيات التمريض"></label>' +
+    '<label class="field"><span>القسم</span><select class="input" id="cSection">' + opts + '</select></label>' +
+    '<label class="field"><span>وصف في سطر</span><input class="input" id="cDesc" value="' + esc(c.description || '') + '" placeholder="الكورس بيعلم إيه"></label>' +
+    '<label class="field"><span>نقاط (كل نقطة في سطر)</span><textarea class="textarea" id="cPoints" rows="3">' + esc((c.points || []).join('\n')) + '</textarea></label>' +
+    '<div class="composer-foot"><button class="btn solid" data-act="savecourse">حفظ</button></div>' +
+    (S.hint ? '<p class="note">' + esc(S.hint) + '</p>' : '') +
+    '</section>';
+}
+async function saveCourse() {
+  if (!isAdmin()) return;
+  var f = S.courseForm || {};
+  var name = (document.getElementById('cName').value || '').trim();
+  var section = document.getElementById('cSection').value || '';
+  var desc = (document.getElementById('cDesc').value || '').trim();
+  var pts = (document.getElementById('cPoints').value || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+  if (name.length < 2) { S.hint = 'اكتب اسم للكورس.'; render(); return; }
+  try {
+    if (f.id) {
+      await sb('/rest/v1/courses?id=eq.' + encodeURIComponent(f.id), { method: 'PATCH', body: { name: name, section: section, description: desc, points: pts } });
+    } else {
+      var maxNum = 0;
+      (S.courses || []).forEach(function (c) { if (c.number > maxNum) maxNum = c.number; });
+      await sb('/rest/v1/courses', { method: 'POST', body: { id: 'k' + Date.now().toString(36), number: maxNum + 1, name: name, section: section, description: desc, points: pts, is_published: true, sort_order: maxNum + 1 } });
+    }
+    S.courseForm = null; S.hint = '';
+    await loadCourses();
+  } catch (e) { console.error(e); S.hint = 'الكورس محفظش: ' + (e.message || ''); }
+  render();
+}
+async function toggleCourse(id) {
+  if (!isAdmin()) return;
+  var c = (S.courses || []).filter(function (x) { return x.id === id; })[0];
+  if (!c) return;
+  try { await sb('/rest/v1/courses?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { is_published: c.published === false } }); await loadCourses(); } catch (e) { S.hint = 'مش قادر أغيّر حالة الكورس.'; }
+  render();
+}
+async function deleteCourse(id) {
+  if (!isAdmin()) return;
+  var c = (S.courses || []).filter(function (x) { return x.id === id; })[0];
+  if (!c) return;
+  if (!confirm('حذف «' + c.name + '»؟ ملفاته هتتشال معاه.')) return;
+  try { await sb('/rest/v1/courses?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }); await loadCourses(); location.hash = '#/courses'; } catch (e) { S.hint = 'الكورس محذفش.'; render(); }
+}
+async function deleteMaterial(id) {
+  if (!isAdmin()) return;
+  if (!confirm('تحذف الملف ده؟')) return;
+  var courseId = null, mat = null;
+  Object.keys(S.materials || {}).forEach(function (k) {
+    (S.materials[k] || []).forEach(function (m) { if (m.id === id) { courseId = k; mat = m; } });
+  });
+  try {
+    await sb('/rest/v1/materials?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+    if (mat && mat.storage_path) {
+      try { await fetch(SUPA.url + '/storage/v1/object/docs/' + mat.storage_path, { method: 'DELETE', headers: { apikey: SUPA.key, Authorization: 'Bearer ' + S.session.access_token } }); } catch (e) {}
+    }
+  } catch (e) { S.hint = 'الملف محذفش.'; }
+  if (courseId) await loadMaterials(courseId);
+  render();
+}
+async function makeCourseGroup(id) {
+  if (!isAdmin()) return;
+  var c = (S.courses || []).filter(function (x) { return x.id === id; })[0];
+  if (!c) return;
+  try {
+    var cv = await sb('/rest/v1/conversations', { method: 'POST', body: { title: c.name, is_group: true }, prefer: 'return=representation' });
+    var gid = cv[0].id;
+    var rows = await sb('/rest/v1/profiles?select=id&course_id=eq.' + encodeURIComponent(id));
+    var ids = (rows || []).map(function (r) { return r.id; });
+    if (S.me && ids.indexOf(S.me.id) < 0) ids.push(S.me.id);
+    await sb('/rest/v1/conversation_members', { method: 'POST', body: ids.map(function (u) { return { conversation_id: gid, user_id: u }; }) });
+    await sb('/rest/v1/courses?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { group_id: gid } });
+    await loadCourses();
+    try { await loadChats(); } catch (e) {}
+    S.hint = 'اتعمل جروب الكورس وضفت فيه ' + ids.length + ' عضو.';
+  } catch (e) { console.error(e); S.hint = 'الجروب متعملش: ' + (e.message || ''); }
+  render();
+}
+
 function isJoined(id) {
   if (!LIVE) return S.demo.joined.indexOf(id) >= 0;
   return !!(S.me && S.me.course_id && S.me.course_id === id);
@@ -527,12 +660,24 @@ function courseRow(c) {
   return '<div class="card course" data-go="#/courses/' + c.id + '" role="link" tabindex="0">' +
     '<a class="course-main" href="#/courses/' + c.id + '"><span class="cbadge">' + c.number + '</span>' +
     '<span class="who"><strong>' + esc(c.name) + '</strong><span class="meta">' + c.members + ' عضو' + (c.description ? ' · ' + esc(c.description) : '') + '</span></span></a>' +
+    (c.published === false ? '<span class="chip">مخفي</span>' : '') +
     '<button class="btn' + (joined ? ' quiet' : '') + '" data-act="join" data-id="' + c.id + '">' + (joined ? 'عضو' : 'انضم') + '</button></div>';
 }
 
 function coursesHTML() {
-  return '<h2 class="screen-title">الكورسات</h2>' + S.courses.map(courseRow).join('') +
-    '<p class="note">سنة دراسية واحدة = أربع كورسات تمريض، وكل كورس بامتحان في آخره وشهادة اجتياز، والتدريب العملي في مستشفى خاص. وفيه كورسات لغات لوحدها.</p>';
+  var list = (S.courses || []).filter(function (c) { return isAdmin() || c.published !== false; });
+  var h = '<h2 class="screen-title">الكورسات</h2>';
+  if (isAdmin()) h += '<button class="btn solid" data-act="newcourse" style="margin-bottom:10px">' + ic('plus', 18) + ' كورس جديد</button>';
+  var order = SECTIONS.concat(['كورسات تانية']);
+  var any = false;
+  order.forEach(function (sec) {
+    var rows = list.filter(function (c) { return secOf(c) === sec; });
+    if (!rows.length) return;
+    any = true;
+    h += '<h3 class="rail-title" style="margin:14px 0 6px">' + esc(sec) + '</h3>' + rows.map(courseRow).join('');
+  });
+  if (!any) h += '<p class="empty">لسه مفيش كورسات.</p>';
+  return h + '<p class="note">سنة دراسية واحدة = أربع كورسات تمريض، وكل كورس بامتحان في آخره وشهادة اجتياز، والتدريب العملي في مستشفى خاص. وفيه كورسات لغات لوحدها.</p>';
 }
 
 function courseHTML(id) {
@@ -547,6 +692,14 @@ function courseHTML(id) {
   if (!joined) h += '<p class="note">انت مش عضو في ' + esc(c.name) + ' لسه. اضغط «انضم» عشان تبقى مع الدفعة وتشوف منشوراتها.</p>';
   if (c.description) h += '<p class="course-desc">' + esc(c.description) + '</p>';
   if (c.points && c.points.length) h += '<div class="chips">' + c.points.map(function (x) { return '<span class="chip">' + esc(x) + '</span>'; }).join('') + '</div>';
+  h += courseAdminHTML(c);
+  if (c.group_id) {
+    var inGroup = (S.threads || []).some(function (t) { return t.id === c.group_id; });
+    h += inGroup ? '<a class="btn quiet" href="#/chat/' + esc(c.group_id) + '" style="margin:6px 0">' + ic('chat', 18) + ' جروب الكورس</a>'
+                 : '<p class="meta">جروب الكورس موجود — اطلب من الإدارة تضيفك فيه.</p>';
+  }
+  h += materialsHTML(c);
+  if (S.hint) h += '<p class="note">' + esc(S.hint) + '</p>';
   if (LIVE) { S.composer = true; S.composeCourse = c.id; S.composeAnnounce = false; h += composerHTML(); }
   if (items.length) items.forEach(function (p) { h += postHTML(p); });
   else h += '<div class="card empty"><p>لسه مفيش منشورات في الكورس ده.</p><p class="meta">أول منشور من الإدارة هيفتح الكلام.</p></div>';
@@ -784,7 +937,7 @@ function render() {
   document.body.classList.remove('auth-mode');
   var html = '';
   if (r === '/') html = homeHTML();
-  else if (r === '/courses') html = coursesHTML();
+  else if (r === '/courses') html = S.courseForm ? courseFormHTML() : coursesHTML();
   else if (r.indexOf('/courses/') === 0) html = courseHTML(r.split('/')[2]);
   else if (r === '/notifications') html = notificationsHTML();
   else if (r === '/chat') html = chatsHTML();
@@ -820,6 +973,7 @@ async function routeChanged() {
   else if (r === '/chat') { try { await loadChats(); } catch (e) {} try { await loadPeople(); } catch (e) {} render(); }
   else if (r === '/chat/new') { try { await loadPeople(); } catch (e) {} render(); }
   else if (r.indexOf('/chat/') === 0) { await loadThread(r.split('/')[2]); render(); }
+  else if (r.indexOf('/courses/') === 0) { try { await loadMaterials(r.split('/courses/')[1]); } catch (e) {} render(); }
   else render();
   if (r.indexOf('/chat/') === 0) startChatPoll(r.split('/')[2]);
 }
@@ -870,6 +1024,34 @@ document.addEventListener('change', async function (e) {
   if (!path) { S.hint = 'الصورة مرفعتش.'; render(); return; }
   await sb('/rest/v1/profiles?id=eq.' + S.me.id, { method: 'PATCH', body: { avatar_path: path } });
   await loadMe(); render();
+});
+
+document.addEventListener('change', async function (e) {
+  var t = e.target;
+  if (!t || t.id !== 'docInput' || !t.files || !t.files[0]) return;
+  var f = t.files[0];
+  var courseId = t.getAttribute('data-id');
+  if (!courseId || !isAdmin()) return;
+  if (f.size > 25 * 1024 * 1024) { S.hint = 'الملف أكبر من ٢٥ ميجا. صغّره وجرب تاني.'; render(); return; }
+  var safe = String(f.name || 'file').replace(/[^\w.\-\u0600-\u06FF]+/g, '_').slice(-80);
+  var path = courseId + '/' + Date.now() + '-' + safe;
+  S.hint = 'بيرفع…';
+  render();
+  try {
+    var up = await fetch(SUPA.url + '/storage/v1/object/docs/' + path, {
+      method: 'POST',
+      headers: { apikey: SUPA.key, Authorization: 'Bearer ' + S.session.access_token, 'Content-Type': f.type || 'application/octet-stream' },
+      body: f
+    });
+    if (!up.ok) { var msg = await up.text(); throw new Error(msg); }
+    await sb('/rest/v1/materials', { method: 'POST', body: { course_id: courseId, title: f.name || 'ملف', kind: ((f.type || '').indexOf('pdf') >= 0 ? 'pdf' : 'file'), storage_path: path, size_bytes: f.size, created_by: S.me.id } });
+    await loadMaterials(courseId);
+    S.hint = '';
+  } catch (err) {
+    console.error('upload', err);
+    S.hint = 'الملف مرفعش. جرب تاني.';
+  }
+  render();
 });
 
 /* ---------------- actions ---------------- */
@@ -1251,6 +1433,15 @@ document.addEventListener('click', async function (e) {
       if (kind === 'post') { S.composer = true; S.composeAnnounce = (S.me && S.me.role === 'الإدارة'); S.hint = ''; render(); return; }
       render(); return;
     }
+
+    if (act === 'newcourse') { if (!isAdmin()) return; S.courseForm = {}; S.hint = ''; render(); return; }
+    if (act === 'editcourse') { if (!isAdmin()) return; S.courseForm = { id: id }; S.hint = ''; render(); return; }
+    if (act === 'cancelcourse') { S.courseForm = null; S.hint = ''; render(); return; }
+    if (act === 'savecourse') { await saveCourse(); return; }
+    if (act === 'hidecourse') { await toggleCourse(id); return; }
+    if (act === 'delcourse') { await deleteCourse(id); return; }
+    if (act === 'delmaterial') { await deleteMaterial(id); return; }
+    if (act === 'newgroup') { await makeCourseGroup(id); return; }
 
     if (act === 'join') {
       if (LIVE) {
