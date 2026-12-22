@@ -1,5 +1,5 @@
-const CACHE = 'mjd-v3';
-const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-512-maskable.png', './apple-touch-icon.png', './favicon-32.png', './favicon-64.png'];
+const CACHE = 'mjd-v4';
+const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-512-maskable.png', './apple-touch-icon.png', './favicon-16.png', './favicon-32.png', './favicon-64.png'];
 const FRESH = /\.(html|js|json)$/i;
 
 self.addEventListener('install', (event) => {
