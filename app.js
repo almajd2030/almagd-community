@@ -192,7 +192,7 @@ async function signIn(email, password) {
 async function signUp(email, password, fullName, courseId) {
   var r = await fetch(SUPA.url + '/auth/v1/signup', {
     method: 'POST', headers: { apikey: SUPA.key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: email, password: password, data: { full_name: fullName, course_id: courseId || null } })
+    body: JSON.stringify({ email: email, password: password, email_redirect_to: location.origin + location.pathname, data: { full_name: fullName, course_id: courseId || null } })
   });
   var d = await r.json();
   if (!r.ok) throw new Error(d.msg || d.error_description || d.message || 'مش قادر أعمل الحساب');
@@ -1288,7 +1288,7 @@ document.addEventListener('click', async function (e) {
       var em = (fe && fe.value || '').trim();
       if (!em) { S.authError = 'اكتب إيميلك.'; render(); return; }
       try {
-        var rr = await fetch(SUPA.url + '/auth/v1/recover', { method: 'POST', headers: { apikey: SUPA.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em }) });
+        var rr = await fetch(SUPA.url + '/auth/v1/recover', { method: 'POST', headers: { apikey: SUPA.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, redirect_to: location.origin + location.pathname }) });
         if (!rr.ok) { var rj = await rr.json().catch(function () { return {}; }); S.authError = rj.msg || rj.error_description || 'مش قادر أبعت اللينك دلوقتي.'; render(); return; }
         S.authError = 'بعتنالك لينك تغيير الباسورد على إيميلك. افتحه واكتب باسورد جديد.';
         S.authMode = 'signin'; render(); return;
