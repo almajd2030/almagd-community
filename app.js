@@ -677,7 +677,7 @@ function coursesHTML() {
     h += '<h3 class="rail-title" style="margin:14px 0 6px">' + esc(sec) + '</h3>' + rows.map(courseRow).join('');
   });
   if (!any) h += '<p class="empty">لسه مفيش كورسات.</p>';
-  return h + '<p class="note">سنة دراسية واحدة = أربع كورسات تمريض، وكل كورس بامتحان في آخره وشهادة اجتياز، والتدريب العملي في مستشفى خاص. وفيه كورسات لغات لوحدها.</p>';
+  return h + '<p class="note">سنة دراسية واحدة = أربع كورسات تمريض. وفيه كورسات لغات لوحدها.</p>';
 }
 
 function courseHTML(id) {
